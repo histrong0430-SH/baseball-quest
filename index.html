@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="野球クエスト">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>野球クエスト</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* Layout: one centered column sized for an iPad held upright; the field diagram is the hero of every question. */
+:root {
+  --bg: #eef4ea;          /* pale outfield grass */
+  --panel: #ffffff;
+  --ink: #1f2a1c;
+  --muted: #5d6b57;
+  --grass: #4f9a45;
+  --grass-deep: #3d7f35;
+  --foul: #6aa95f;
+  --dirt: #c9925c;
+  --chalk: #ffffff;
+  --board: #20352a;       /* scoreboard green */
+  --lamp: #ffc23d;        /* scoreboard lamp */
+  --lamp-off: #3e5547;
+  --red: #d8452f;
+  --good: #2d8a4e;
+  --bad: #c43b2a;
+  --line: #d5dfcf;
+  --display: "Dela Gothic One", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101a16; --panel: #18251f; --ink: #eef3ea; --muted: #a3b39d;
+    --grass: #3f7f39; --grass-deep: #326a2d; --foul: #2f5a2c; --dirt: #a8784a;
+    --chalk: #f4f4ec; --board: #0b1410; --lamp: #ffc23d; --lamp-off: #2c3d33;
+    --red: #ef6a52; --good: #5cc07f; --bad: #f07563; --line: #2c3b33;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101a16; --panel: #18251f; --ink: #eef3ea; --muted: #a3b39d;
+  --grass: #3f7f39; --grass-deep: #326a2d; --foul: #2f5a2c; --dirt: #a8784a;
+  --chalk: #f4f4ec; --board: #0b1410; --lamp: #ffc23d; --lamp-off: #2c3d33;
+  --red: #ef6a52; --good: #5cc07f; --bad: #f07563; --line: #2c3b33;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 18px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 32px;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2 { font-family: var(--display); font-weight: 400; margin: 0; text-wrap: balance; line-height: 1.25; }
+h1 { font-size: clamp(30px, 7vw, 44px); letter-spacing: .02em; }
+h2 { font-size: 22px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
+
+/* Title bar styled like a scoreboard */
+.board {
+  background: var(--board); color: #f4f1e0; border-radius: 14px; padding: 14px 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.board h1 { color: var(--lamp); }
+.board .sub { font-size: 14px; color: #c9d6c6; }
+.lamps { display: flex; gap: 6px; align-items: center; font-family: var(--display); font-size: 14px; }
+.lamp { width: 14px; height: 14px; border-radius: 50%; background: var(--lamp-off); display: inline-block; }
+.lamp.on { background: var(--lamp); box-shadow: 0 0 8px var(--lamp); }
+
+/* Home */
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.lesson { background: var(--panel); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.lesson ol { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: 19px; font-weight: 700; }
+.lesson li::marker { color: var(--red); font-family: var(--display); }
+.learn { align-self: flex-start; font-size: 16px; }
+.callout { fill: var(--lamp); font-size: 14px; }
+.level {
+  background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 18px;
+  text-align: left; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.level:hover { border-color: var(--grass); }
+.level .name { font-family: var(--display); font-size: 26px; }
+.level .desc { color: var(--muted); font-size: 15px; }
+.level .go { margin-top: 6px; align-self: flex-start; background: var(--grass-deep); color: #fff; border-radius: 999px; padding: 6px 18px; font-weight: 700; }
+.badges { background: var(--panel); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.badge-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.badge { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.medal {
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font-family: var(--display); font-size: 13px; color: #3a2a00; border: 3px solid rgba(0,0,0,.15);
+}
+.medal.none { background: var(--line); color: var(--muted); }
+.medal.bronze { background: #d39a63; }
+.medal.silver { background: #cfd6db; }
+.medal.gold { background: var(--lamp); }
+.badge small { color: var(--muted); display: block; font-size: 13px; line-height: 1.3; }
+.hint { color: var(--muted); font-size: 14px; margin: 0; }
+
+/* Question */
+.qhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dots { display: flex; gap: 6px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.dot.ok { background: var(--good); }
+.dot.ng { background: var(--bad); }
+.dot.now { outline: 3px solid var(--lamp); outline-offset: 1px; }
+.quit { background: none; border: none; color: var(--muted); font-size: 15px; padding: 4px 8px; }
+.qtext { font-size: clamp(22px, 4.6vw, 28px); font-weight: 900; line-height: 1.45; margin: 0; text-wrap: pretty; }
+.qtag { font-size: 13px; font-weight: 700; color: var(--grass-deep); letter-spacing: .08em; }
+.field { width: 100%; max-width: 560px; align-self: center; display: block; touch-action: manipulation; }
+.choices { display: grid; gap: 10px; }
+.choice {
+  background: var(--panel); border: 3px solid var(--line); border-radius: 14px; padding: 14px 18px;
+  font-size: 22px; font-weight: 700; text-align: left; min-height: 64px;
+}
+.choice:hover:not(:disabled) { border-color: var(--grass); }
+.choice.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
+.choice.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
+.choice:disabled { cursor: default; }
+.tapnote { text-align: center; color: var(--muted); font-size: 15px; margin: 0; }
+
+.result {
+  background: var(--panel); border-radius: 16px; padding: 16px 18px;
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: center;
+}
+.mark { font-family: var(--display); font-size: 64px; line-height: 1; grid-row: span 2; }
+.mark.ok { color: var(--red); }
+.mark.ng { color: var(--muted); }
+.result .verdict { font-weight: 900; font-size: 22px; }
+.result p { margin: 0; font-size: 17px; min-width: 0; }
+.next {
+  background: var(--grass-deep); color: #fff; border: none; border-radius: 999px; padding: 14px 28px;
+  font-size: 20px; font-weight: 900; align-self: center; min-width: 200px;
+}
+
+/* Finish */
+.finish { background: var(--panel); border-radius: 16px; padding: 24px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.score { font-family: var(--display); font-size: 56px; font-variant-numeric: tabular-nums; line-height: 1; }
+.score span { font-size: 24px; color: var(--muted); }
+.finish .medal { width: 96px; height: 96px; font-size: 20px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.ghost { background: none; border: 2px solid var(--line); border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 17px; }
+
+/* SVG field */
+.f-grass { fill: var(--grass); }
+.f-foul { fill: var(--foul); }
+.f-dirt { fill: var(--dirt); }
+.f-chalk { stroke: var(--chalk); stroke-width: 2.5; fill: none; }
+.f-base { fill: var(--chalk); stroke: rgba(0,0,0,.25); stroke-width: 1; }
+.f-fence { stroke: var(--grass-deep); stroke-width: 6; fill: none; }
+.p-dot { fill: #2b5fae; stroke: var(--chalk); stroke-width: 2.5; }
+.p-dot.hl { fill: var(--lamp); stroke: var(--red); stroke-width: 4; }
+.p-dot.answer { fill: var(--good); }
+.p-dot.miss { fill: var(--bad); }
+.p-label { fill: #fff; font: 700 13px var(--body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.p-dot.hl + .p-label { fill: #3a2a00; }
+.p-name { fill: var(--chalk); font: 700 12px var(--body); text-anchor: middle; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 3px; pointer-events: none; }
+.runner { fill: var(--red); stroke: var(--chalk); stroke-width: 2.5; }
+.runner-t { fill: #fff; font: 900 11px var(--body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.ball-path { stroke: var(--lamp); stroke-width: 3.5; fill: none; stroke-dasharray: 7 6; }
+.ball { fill: #fff; stroke: var(--red); stroke-width: 1.5; }
+.hit { fill: transparent; cursor: pointer; }
+.hit-ring { fill: none; stroke: var(--lamp); stroke-width: 3; stroke-dasharray: 4 4; opacity: .9; pointer-events: none; }
+.tap-ok { fill: color-mix(in srgb, var(--good) 55%, transparent); stroke: var(--chalk); stroke-width: 2; }
+.tap-ng { fill: color-mix(in srgb, var(--bad) 55%, transparent); stroke: var(--chalk); stroke-width: 2; }
+.bso-bg { fill: var(--board); }
+.bso-t { fill: #f4f1e0; font: 400 12px var(--display); dominant-baseline: central; }
+.bso-off { fill: var(--lamp-off); }
+.bso-b { fill: #4fd17a; } .bso-s { fill: var(--lamp); } .bso-o { fill: #ff5a43; }
+
+
+/* Tabs: quiz / practice log */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--panel); padding: 6px; border-radius: 999px; }
+.tab { border: none; background: none; border-radius: 999px; padding: 12px 8px; font-weight: 900; font-size: 18px; color: var(--muted); }
+.tab.on { background: var(--grass-deep); color: #fff; }
+
+/* Practice log */
+.card { background: var(--panel); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pick { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+.pick textarea { font: inherit; font-size: 17px; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px; width: 100%; resize: vertical; }
+.pick select {
+  font: inherit; font-size: 24px; font-weight: 900; color: var(--ink); background: var(--bg);
+  border: 3px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 64px; width: 100%;
+}
+.daysw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.daysw button { border: 2px solid var(--line); background: none; border-radius: 12px; padding: 8px; font-weight: 700; font-size: 16px; }
+.daysw button.on { border-color: var(--grass-deep); background: color-mix(in srgb, var(--grass) 18%, var(--panel)); }
+.big-num { font-family: var(--display); font-size: clamp(64px, 18vw, 96px); line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
+.big-num small { font-family: var(--body); font-weight: 900; font-size: 30px; color: var(--muted); margin-left: 6px; }
+.big-cap { text-align: center; color: var(--muted); font-weight: 700; margin: 0; }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pad button {
+  min-height: 76px; border-radius: 16px; border: none; background: var(--grass-deep); color: #fff;
+  font-family: var(--display); font-size: 30px; touch-action: manipulation;
+}
+.pad button.minus { background: var(--line); color: var(--ink); font-size: 22px; min-height: 56px; }
+.pad button:active { transform: scale(.96); }
+.timebox { border-top: 2px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.timebox summary { font-weight: 700; color: var(--muted); cursor: pointer; }
+.stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; align-items: center; }
+.stepper button { min-height: 56px; border-radius: 14px; border: 2px solid var(--line); background: none; font-weight: 900; font-size: 20px; }
+.stepper output { text-align: center; font-family: var(--display); font-size: 36px; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--bg); border-radius: 999px; padding: 2px 12px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.chip.best { background: var(--lamp); color: #3a2a00; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { background: var(--bg); border-radius: 12px; padding: 10px; text-align: center; min-width: 0; }
+.tile b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(22px, 6vw, 30px); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile span { font-size: 13px; color: var(--muted); font-weight: 700; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.week i { display: block; margin: 4px auto 0; width: 30px; height: 30px; border-radius: 50%; background: var(--line); }
+.week i.on { background: var(--red); }
+.week .today { color: var(--ink); }
+.bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; align-items: end; height: 140px; }
+.bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.bar i { display: block; width: 100%; max-width: 22px; background: var(--grass); border-radius: 4px 4px 0 0; min-height: 2px; }
+.bar.today i { background: var(--red); }
+.bar span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar em { font-style: normal; font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.parent { background: none; border: 2px dashed var(--line); border-radius: 16px; padding: 14px 16px; }
+.parent summary { font-weight: 700; color: var(--muted); cursor: pointer; }
+.parent .inner { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.parent h3 { margin: 0; font-size: 16px; }
+.form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.form input[type=text], .form select { font: inherit; font-size: 17px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); min-width: 0; }
+.typelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.typelist li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel); border-radius: 10px; padding: 6px 10px; }
+.small-btn { border: 2px solid var(--line); background: none; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 15px; }
+.sync { text-align: center; }
+.videos { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.vbtn.off { opacity: .45; }
+.vlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
+.vlist a { color: var(--grass-deep); font-weight: 700; word-break: break-all; }
+.vmsg:empty { display: none; }
+.vmsg.bad { color: var(--bad); font-weight: 700; }
+.remind { margin: 0; background: color-mix(in srgb, var(--lamp) 28%, var(--panel)); border-radius: 12px; padding: 10px 14px; font-size: 15px; font-weight: 700; }
+.sync.off { color: var(--bad); font-weight: 700; }
+a.small-btn { color: inherit; text-decoration: none; display: inline-block; }
+.msg { margin: 0; font-size: 14px; color: var(--good); font-weight: 700; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ball-path { animation: dash 1.2s linear infinite; }
+  .mark { animation: pop .35s ease-out; }
+}
+@keyframes dash { to { stroke-dashoffset: -26; } }
+@keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+</style>
+
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+// ---- グラウンドの座標（viewBox 400x380, ホームが下）----
+const BASES = { home: [200, 318], 1: [272, 246], 2: [200, 174], 3: [128, 246] };
+const BASE_NAMES = { home: "ホーム", 1: "一るい", 2: "二るい", 3: "三るい" };
+// スコアブックの守備番号つき
+const POS = {
+  P:  { xy: [200, 252], num: 1, name: "ピッチャー" },
+  C:  { xy: [200, 350], num: 2, name: "キャッチャー" },
+  "1B": { xy: [284, 220], num: 3, name: "ファースト" },
+  "2B": { xy: [246, 166], num: 4, name: "セカンド" },
+  "3B": { xy: [116, 220], num: 5, name: "サード" },
+  SS: { xy: [154, 166], num: 6, name: "ショート" },
+  LF: { xy: [88, 116],  num: 7, name: "レフト" },
+  CF: { xy: [200, 82],  num: 8, name: "センター" },
+  RF: { xy: [312, 116], num: 9, name: "ライト" },
+};
+const pointOf = k => BASES[k] || POS[k].xy;
+// ランナーの位置: 1,2,3 はベースの上、"1-2" のような書き方は るいと るいの まんなか
+function runnerAt(r) {
+  if (typeof r === "number") return BASES[r];
+  const [a, b] = r.split("-").map(s => BASES[s]);
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+}
+
+// ---- 問題データ ----
+// type: "choice"（文章3択） / "tap"（図をタップ）
+// scene: { show: "positions"|"none", highlight: [..], runners: [1,2,3], count: {b,s,o}, ball: [from, to] }
+const QUESTIONS = [
+  // 初級
+  { level: 1, type: "choice", q: "ストライクを なん回 とられたら アウト？", choices: ["2回", "3回", "4回"], a: 1,
+    scene: { show: "none", count: { b: 1, s: 2, o: 0 } },
+    explain: "3回で「さんしん（三振）」アウト。いまは 2ストライクだから、あと1つで アウトだね。" },
+  { level: 1, type: "choice", q: "ボールを なん回 えらんだら 一るいに すすめる？", choices: ["3回", "4回", "5回"], a: 1,
+    scene: { show: "none", count: { b: 3, s: 1, o: 0 } },
+    explain: "4回で「フォアボール」。バットを ふらずに 一るいへ 歩いて いけるよ。" },
+  { level: 1, type: "choice", q: "アウトを なんこ とったら こうたい？", choices: ["2こ", "3こ", "4こ"], a: 1,
+    scene: { show: "none", count: { b: 0, s: 0, o: 2 } },
+    explain: "3アウトで こうたい。スコアボードの 赤いランプが アウトの数だよ。" },
+  { level: 1, type: "choice", q: "まもる 人は ぜんぶで なん人？", choices: ["8人", "9人", "10人"], a: 1,
+    scene: { show: "positions", labels: true },
+    explain: "9人で まもるよ。だから 野球は「ナイン」とも よばれるんだ。" },
+  { level: 1, type: "tap", target: "position", q: "ショートは どこ？ タップしてね", a: "SS",
+    explain: "ショートは 二るいと 三るいの あいだ。ゴロが いちばん よく とんでくる 大事な ポジションだよ。" },
+  { level: 1, type: "tap", target: "position", q: "センターは どこ？ タップしてね", a: "CF",
+    explain: "センターは 外野の まんなか。外野の リーダーだよ。" },
+  { level: 1, type: "tap", target: "position", q: "ファーストは どこ？ タップしてね", a: "1B",
+    explain: "ファーストは 一るいの ちかく。なかまの 送球を とって アウトに するよ。" },
+  { level: 1, type: "tap", target: "position", q: "セカンドは どこ？ タップしてね", a: "2B",
+    explain: "セカンドは 一るいと 二るいの あいだ。ショートと 名前が にているから 気をつけてね。" },
+  { level: 1, type: "tap", target: "position", q: "ライトは どこ？ タップしてね", a: "RF",
+    explain: "ライトは 外野の 右がわ（ホームから 見て 右）。一るいの うしろだよ。" },
+  { level: 1, type: "tap", target: "base", q: "二るいは どこ？ タップしてね", a: "2",
+    explain: "二るいは ホームの まっすぐ むこう。ダイヤモンドの いちばん 上だよ。" },
+  { level: 1, type: "tap", target: "base", q: "バッターが うったら、さいしょに 走る るいは？", a: "1",
+    explain: "うったら まず 一るいへ 全力で 走ろう！ ホームから 見て 右がわだよ。" },
+  { level: 1, type: "tap", target: "base", q: "ランナーが かえってきたら 点が 入る ところは？", a: "home",
+    explain: "ホームに かえってくると 1点！ 一るい→二るい→三るい→ホームの じゅんばんで まわるよ。" },
+  { level: 1, type: "choice", q: "ひかっている 人の ポジションは？", choices: ["レフト", "ライト", "センター"], a: 1,
+    scene: { show: "positions", highlight: ["RF"] },
+    explain: "ライトだよ。ホームから 見て 右がわの 外野。" },
+  { level: 1, type: "choice", q: "ひかっている 人の ポジションは？", choices: ["サード", "ショート", "セカンド"], a: 0,
+    scene: { show: "positions", highlight: ["3B"] },
+    explain: "サードだよ。三るいの ちかくを まもる。強い 打球が くるから ゆうきが いるね。" },
+  { level: 1, type: "choice", q: "ピッチャーと キャッチャーを あわせて なんと いう？", choices: ["バッテリー", "ペア", "コンビ"], a: 0,
+    scene: { show: "positions", highlight: ["P", "C"] },
+    explain: "「バッテリー」。2人で 力を あわせて バッターと たたかうよ。" },
+  { level: 1, type: "choice", q: "うった ボールが 白い線（ファウルライン）の そとに 出たら？", choices: ["ヒット", "ファウル", "アウト"], a: 1,
+    scene: { show: "none" },
+    explain: "線の そとは「ファウル」。線の 上や 内がわなら「フェア」で 走れるよ。" },
+  // 中級
+  { level: 2, type: "choice", q: "2ストライクの あとに ファウルを うったら？", choices: ["アウト", "カウントは そのまま", "ボールに なる"], a: 1,
+    scene: { show: "none", count: { b: 1, s: 2, o: 1 } },
+    explain: "そのまま 2ストライク。ただし バントの ファウルは アウトに なるから 気をつけて。" },
+  { level: 2, type: "tap", target: "base", q: "ランナーなし。ショートゴロ！ どこに なげる？", a: "1",
+    scene: { show: "positions", count: { b: 0, s: 0, o: 0 }, ball: ["home", "SS"] },
+    explain: "バッターが 一るいに つく前に なげれば アウト。ランナーが いないときは 一るいが きほんだよ。" },
+  { level: 2, type: "tap", target: "base", q: "ランナー一るい、ツーアウト。ショートゴロ！ いちばん ちかくで アウトに できる るいは？", a: "2",
+    scene: { show: "positions", runners: [1], count: { b: 0, s: 0, o: 2 }, ball: ["home", "SS"] },
+    explain: "一るいランナーは 二るいへ 走らないと いけない（フォースプレー）。だから 二るいを ふめば アウト。ショートから 近いし、3アウトで チェンジ！" },
+  { level: 2, type: "tap", target: "base", q: "まんるい！ ピッチャーゴロ。1点も あげたくない。どこに なげる？", a: "home",
+    scene: { show: "positions", runners: [1, 2, 3], count: { b: 0, s: 1, o: 1 }, ball: ["home", "P"] },
+    explain: "まんるいは どの ランナーも 走らないと いけない。ホームを ふめば 三るいランナーが アウトで、点を ふせげるよ。" },
+  { level: 2, type: "tap", target: "base", q: "ランナー二るい、ノーアウト。セカンドゴロ！ どこに なげる？", a: "1",
+    scene: { show: "positions", runners: [2], count: { b: 1, s: 1, o: 0 }, ball: ["home", "2B"] },
+    explain: "二るいランナーは 走らなくても いい。三るいで アウトに するには タッチが いるから むずかしい。まずは 一るいで たしかに アウト！" },
+  { level: 2, type: "choice", q: "フライを とられたあと、ランナーが るいに もどってから 走ることを なんという？", choices: ["タッチアップ", "スクイズ", "ゲッツー"], a: 0,
+    scene: { show: "positions", runners: [3], count: { b: 0, s: 0, o: 1 }, ball: ["home", "CF"] },
+    explain: "「タッチアップ」。フライが とられた しゅんかんに スタートできるよ。三るいランナーなら 点が とれるかも！" },
+  { level: 2, type: "choice", q: "1つの プレーで アウトを 2つ とることを なんという？", choices: ["ダブルプレー", "ツーアウト", "ダブルヒット"], a: 0,
+    scene: { show: "positions", runners: [1], count: { b: 0, s: 0, o: 0 }, ball: ["home", "SS"] },
+    explain: "「ダブルプレー」（ゲッツー）。ショート→セカンド→ファーストと つなぐのが よく ある形だよ。" },
+  { level: 2, type: "choice", q: "さんしんの とき、キャッチャーが ボールを おとしたら 走れることが ある。なんという？", choices: ["ふりにげ", "らっきゅう", "はしりにげ"], a: 0,
+    scene: { show: "none", count: { b: 2, s: 2, o: 2 } },
+    explain: "「ふりにげ（振り逃げ）」。一るいが あいているときか、ツーアウトのときに できるよ。あきらめずに 走ろう！" },
+  { level: 2, type: "choice", q: "スコアブックで ショートを あらわす 番号は？", choices: ["4", "5", "6"], a: 2,
+    scene: { show: "positions", highlight: ["SS"], numbers: true },
+    explain: "ショートは 6。ピッチャー1・キャッチャー2・ファースト3・セカンド4・サード5・ショート6・レフト7・センター8・ライト9 だよ。" },
+  { level: 2, type: "choice", q: "ボール3つ、ストライク2つ。これを なんという？", choices: ["フルカウント", "ツーアウト", "マックス"], a: 0,
+    scene: { show: "none", count: { b: 3, s: 2, o: 0 } },
+    explain: "「フルカウント」。次の 1球で さんしんか フォアボールが きまることが あるよ。" },
+
+  // 初級（追加）
+  { level: 1, type: "tap", target: "position", q: "レフトは どこ？ タップしてね", a: "LF",
+    explain: "レフトは 外野の 左がわ（ホームから 見て 左）。三るいの うしろだよ。" },
+  { level: 1, type: "tap", target: "position", q: "サードは どこ？ タップしてね", a: "3B",
+    explain: "サードは 三るいの ちかく。バッターに ちかいから 強い 打球が くるよ。" },
+  { level: 1, type: "tap", target: "position", q: "ピッチャーは どこ？ タップしてね", a: "P",
+    explain: "ピッチャーは まんなかの 少し 高い ところ（マウンド）から なげるよ。" },
+  { level: 1, type: "tap", target: "base", q: "三るいは どこ？ タップしてね", a: "3",
+    explain: "三るいは ホームから 見て 左がわ。ここまで くれば ホームまで あと少し！" },
+  { level: 1, type: "choice", q: "ボールを うったあと、バットは どうする？", choices: ["なげて 走る", "そっと おいて 走る", "もったまま 走る"], a: 1,
+    scene: { show: "none" },
+    explain: "バットを なげると 人に 当たって あぶない。そっと 手を はなして 一るいへ 走ろう。" },
+  { level: 1, type: "choice", q: "一るいは 走りぬけても いい？", choices: ["走りぬけて いい", "ベースで 止まらないと だめ"], a: 0,
+    scene: { show: "none" },
+    explain: "一るいだけは かけぬけて OK。二るいや 三るいは ベースから はなれると タッチで アウトに なるよ。" },
+  { level: 1, type: "choice", q: "まもりで ボールを おとして、アウトに できなかった。これを なんという？", choices: ["エラー", "ファウル", "ボーク"], a: 0,
+    scene: { show: "none" },
+    explain: "「エラー」。だれでも する ことが あるよ。次の プレーで とりかえそう！" },
+  { level: 1, type: "choice", q: "ヒットで 二るいまで 行くことを なんという？", choices: ["ツーベースヒット", "ダブルヒット", "セカンドヒット"], a: 0,
+    scene: { show: "positions", runners: [2] },
+    explain: "「ツーベースヒット」。三るいまでなら「スリーベース」、ぜんぶ まわれば「ホームラン」だよ。" },
+
+  // 中級（追加）
+  { level: 2, type: "tap", target: "base", q: "ランナー一るい、ノーアウト。サードゴロ！ ダブルプレーを ねらうなら まず どこ？", a: "2",
+    scene: { show: "positions", runners: [1], count: { b: 0, s: 1, o: 0 }, ball: ["home", "3B"] },
+    explain: "まず 二るいで 一るいランナーを アウト。そのあと 一るいに なげれば ダブルプレーだよ。" },
+  { level: 2, type: "tap", target: "base", q: "ランナー三るい、ツーアウト。サードゴロ！ どこに なげる？", a: "1",
+    scene: { show: "positions", runners: [3], count: { b: 1, s: 0, o: 2 }, ball: ["home", "3B"] },
+    explain: "ツーアウトだから、バッターを 一るいで アウトに すれば 3アウト。3アウトが 先なら 点は 入らないよ。" },
+  { level: 2, type: "tap", target: "base", q: "ランナー一るい・二るい、ワンアウト。サードゴロ！ いちばん かんたんに アウトが とれる るいは？", a: "3",
+    scene: { show: "positions", runners: [1, 2], count: { b: 0, s: 0, o: 1 }, ball: ["home", "3B"] },
+    explain: "二るいランナーは 三るいへ 走らないと いけない。サードは 自分で 三るいを ふむだけで アウト！" },
+  { level: 2, type: "choice", q: "ノーアウト ランナー一・二るい。内野に かんたんな フライ。しんぱんが「インフィールドフライ」と言ったら？", choices: ["バッターは アウト", "ファウルに なる", "やりなおし"], a: 0,
+    scene: { show: "positions", runners: [1, 2], count: { b: 0, s: 0, o: 0 }, ball: ["home", "2B"], fly: true },
+    explain: "とる前でも バッターは アウト。わざと おとして ダブルプレーに する ずるを ふせぐ ルールだよ。" },
+  { level: 2, type: "choice", q: "バッターの 体に ボールが 当たったら（デッドボール）？", choices: ["一るいに すすめる", "アウト", "なげなおし"], a: 0,
+    scene: { show: "none" },
+    explain: "デッドボールは 一るいへ。いたかったら すぐ コーチに 言おうね。" },
+  { level: 2, type: "choice", q: "バントで ランナーを 次の るいに すすめることを なんという？", choices: ["おくりバント", "セーフティバント", "ホームラン"], a: 0,
+    scene: { show: "positions", runners: [1], ball: ["home", "P"] },
+    explain: "「おくりバント」。バッターは アウトに なっても、ランナーを すすめる 大事な しごとだよ。" },
+  { level: 1, topic: "run", type: "choice", q: "ランナーが ピッチャーの すきを ねらって 次の るいへ 走ることを なんという？", choices: ["とうるい（盗塁）", "タッチアップ", "ふりにげ"], a: 0,
+    scene: { show: "positions", runners: ["1-2"] },
+    explain: "「とうるい（盗塁）」。足が はやい 人の 見せばだよ。" },
+  { level: 2, type: "choice", q: "ランナーが いるとき、ピッチャーが なげる ふりを して やめたら？", choices: ["ボーク（ランナーが 1つ すすむ）", "ストライク", "なにも ない"], a: 0,
+    scene: { show: "positions", runners: [1], highlight: ["P"] },
+    explain: "「ボーク」。ランナーを だます 反則なので、ランナーは 1つ 先の るいへ すすめるよ。" },
+
+  // 用語
+  { level: 1, topic: "word", type: "choice", q: "地面を ころがる 打球を なんという？", choices: ["ゴロ", "フライ", "ライナー"], a: 0,
+    scene: { show: "none" },
+    explain: "「ゴロ」。高く あがるのが「フライ」、ノーバウンドで まっすぐ とぶのが「ライナー」だよ。" },
+  { level: 1, topic: "word", type: "choice", q: "高く あがった 打球を なんという？", choices: ["フライ", "ゴロ", "バント"], a: 0,
+    scene: { show: "positions", ball: ["home", "LF"], fly: true },
+    explain: "「フライ」。ノーバウンドで とれば アウトだよ。" },
+  { level: 1, topic: "word", type: "choice", q: "外野の さくを こえた 打球は？", choices: ["ホームラン", "ツーベースヒット", "ファウル"], a: 0,
+    scene: { show: "none" },
+    explain: "「ホームラン」。バッターも ランナーも みんな ホームまで かえれるよ。" },
+  { level: 1, topic: "word", type: "choice", q: "3アウトで こうげきと まもりが かわることを なんという？", choices: ["チェンジ", "タイム", "ゲームセット"], a: 0,
+    scene: { show: "none" },
+    explain: "「チェンジ」。ベンチに もどる ときも 全力で 走ろう。" },
+  { level: 1, topic: "word", type: "choice", q: "ランナーが ボールより 先に るいに ついたら？", choices: ["セーフ", "アウト", "ファウル"], a: 0,
+    scene: { show: "none" },
+    explain: "「セーフ」。しんぱんは 両手を 横に ひろげるよ。" },
+  { level: 1, topic: "word", type: "choice", q: "しんぱんが「プレイ！」と 言ったら？", choices: ["試合や プレーが はじまる", "試合が おわる", "ひとやすみ"], a: 0,
+    scene: { show: "none" },
+    explain: "「プレイ」で はじまる。試合を 止めたい ときは「タイム」と 言うよ。" },
+  { level: 1, topic: "word", type: "choice", q: "試合を いったん 止めて もらう ことばは？", choices: ["タイム", "ストップ", "まった"], a: 0,
+    scene: { show: "none" },
+    explain: "「タイム」。しんぱんが「タイム」と 言うまでは プレーは つづいて いるから 気をつけて。" },
+  { level: 1, topic: "word", type: "choice", q: "先に こうげきするのは「表（おもて）」と「裏（うら）」の どっち？", choices: ["表", "裏"], a: 0,
+    scene: { show: "none" },
+    explain: "先こうが「表」、後こうが「裏」。「3回の裏」は 3回の 後こうの こうげきだよ。" },
+  { level: 1, topic: "word", type: "choice", q: "ピッチャーが 立つ、少し 高く なった ところを なんという？", choices: ["マウンド", "ベンチ", "ボックス"], a: 0,
+    scene: { show: "positions", highlight: ["P"] },
+    explain: "「マウンド」。まんなかに ある 白い 板は「プレート」というよ。" },
+  { level: 1, topic: "word", type: "choice", q: "バッターが 立って 打つ 四角い ところは？", choices: ["バッターボックス", "マウンド", "ダグアウト"], a: 0,
+    scene: { show: "none" },
+    explain: "「バッターボックス」。ホームベースの 右と 左に 1つずつ あるよ。" },
+  { level: 1, topic: "word", type: "choice", q: "4つの るいを むすんだ 形を なんという？", choices: ["ダイヤモンド", "サークル", "トライアングル"], a: 0,
+    scene: { show: "none" },
+    explain: "「ダイヤモンド」。宝石の 形に にているからだよ。" },
+  { level: 1, topic: "word", type: "choice", q: "ひかっている 人たちは「内野」？「外野」？", choices: ["外野", "内野"], a: 0,
+    scene: { show: "positions", highlight: ["LF", "CF", "RF"] },
+    explain: "レフト・センター・ライトの 3人が「外野手」。ダイヤモンドの まわりを まもる 人は「内野手」だよ。" },
+  { level: 1, topic: "word", type: "choice", q: "ひかっている 人たちを まとめて なんという？", choices: ["内野手", "外野手", "バッテリー"], a: 0,
+    scene: { show: "positions", highlight: ["1B", "2B", "3B", "SS"] },
+    explain: "ファースト・セカンド・サード・ショートが「内野手」だよ。" },
+  { level: 1, topic: "word", type: "choice", q: "バッターが 打つ じゅんばんを なんという？", choices: ["打順（だじゅん）", "背番号", "ポジション"], a: 0,
+    scene: { show: "none" },
+    explain: "「打順」。1番から 9番まで あって、9番の 次は また 1番に もどるよ。" },
+  { level: 1, topic: "word", type: "choice", q: "ノーバウンドで ボールを とることを なんという？", choices: ["ダイレクトキャッチ", "ゴロキャッチ", "ワンバウンド"], a: 0,
+    scene: { show: "none" },
+    explain: "「ダイレクト（ノーバウンド）」。フライを ダイレクトで とれば アウトだよ。" },
+  { level: 1, topic: "word", type: "choice", q: "ストライクを とられて アウトに なることを なんという？", choices: ["さんしん（三振）", "フォアボール", "ファウル"], a: 0,
+    scene: { show: "none" },
+    explain: "「三振」。ふって とられたら「からぶり三振」、見のがしたら「見のがし三振」だよ。" },
+  { level: 2, topic: "word", type: "choice", q: "ランナーが はさまれて、行ったり 来たり する ことを なんという？", choices: ["はさみうち（ランダウン）", "タッチアップ", "ハーフウェイ"], a: 0,
+    scene: { show: "positions", runners: ["1-2"] },
+    explain: "「はさみうち」。まもる ときは なるべく 少ない 送球で タッチしよう。" },
+  { level: 2, topic: "word", type: "choice", q: "ランナーに ボールを つけて アウトに することを なんという？", choices: ["タッチアウト", "フォースアウト", "さんしん"], a: 0,
+    scene: { show: "none" },
+    explain: "「タッチアウト」。走らなくても いい ランナーは タッチしないと アウトに できないよ。" },
+  { level: 2, topic: "word", type: "choice", q: "ランナーが 走らないと いけない ときに、るいを ふんで アウトに することを なんという？", choices: ["フォースアウト", "タッチアウト", "ボーク"], a: 0,
+    scene: { show: "positions", runners: [1], ball: ["home", "SS"] },
+    explain: "「フォースアウト」。ゴロで 一るいランナーを 二るいで アウトに するのが それだよ。" },
+  { level: 2, topic: "word", type: "choice", q: "三るいランナーが いるとき、バントと 同時に ホームへ 走る さくせんは？", choices: ["スクイズ", "ヒットエンドラン", "タッチアップ"], a: 0,
+    scene: { show: "positions", runners: [3], ball: ["home", "P"] },
+    explain: "「スクイズ」。バッターは どんな ボールでも 当てないと いけないよ。" },
+  { level: 2, topic: "word", type: "choice", q: "ピッチャーが なげると 同時に ランナーが 走り、バッターは かならず 打つ さくせんは？", choices: ["ヒットエンドラン", "スクイズ", "とうるい"], a: 0,
+    scene: { show: "none" },
+    explain: "「ヒットエンドラン」。サインを よく 見ようね。" },
+  { level: 2, topic: "word", type: "choice", q: "外野フライで ランナーが タッチアップして 点が 入った。この フライを なんという？", choices: ["ぎせいフライ（犠飛）", "ホームラン", "エラー"], a: 0,
+    scene: { show: "positions", runners: [3], ball: ["home", "CF"], fly: true, caught: true },
+    explain: "「ぎせいフライ」。バッターは アウトでも、チームの 1点に なる 大事な フライだよ。" },
+  { level: 2, topic: "word", type: "choice", q: "一るい・二るい・三るい ぜんぶに ランナーが いることを なんという？", choices: ["まんるい（満塁）", "フルカウント", "クリーンアップ"], a: 0,
+    scene: { show: "positions", runners: [1, 2, 3] },
+    explain: "「まんるい」。フォアボールでも 1点 入るよ。" },
+  { level: 2, topic: "word", type: "choice", q: "3番・4番・5番の バッターを まとめて なんという？", choices: ["クリーンアップ", "バッテリー", "トップバッター"], a: 0,
+    scene: { show: "none" },
+    explain: "「クリーンアップ」。ランナーを ホームに かえす 力もちが そろうよ。" },
+  { level: 2, topic: "word", type: "choice", q: "さいごの 回の 裏に 点を とって、そのまま 勝つことを なんという？", choices: ["サヨナラ", "コールド", "ドロー"], a: 0,
+    scene: { show: "none" },
+    explain: "「サヨナラ」。後こうの チームだけが できる 勝ちかただよ。" },
+  { level: 2, topic: "word", type: "choice", q: "とちゅうで ちがう 人が かわりに 打つことを なんという？", choices: ["代打（だいだ）", "代走", "交代守備"], a: 0,
+    scene: { show: "none" },
+    explain: "「代打」。かわりに 走るのは「代走」だよ。" },
+  { level: 2, topic: "word", type: "choice", q: "ランナーを ホームに かえして 入った 点の 数を なんという？", choices: ["打点（だてん）", "とく点", "安打"], a: 0,
+    scene: { show: "none" },
+    explain: "「打点」。自分が ホームを ふんで 入った 点は「とく点」だよ。" },
+  { level: 2, topic: "word", type: "choice", q: "その 回の さいしょの バッターを なんという？", choices: ["先頭打者", "4番打者", "代打"], a: 0,
+    scene: { show: "none" },
+    explain: "「先頭打者」。まず 一るいに 出るのが 大事な しごとだよ。" },
+  // ランナー（初級）: 盗塁・けん制・フライ
+  { level: 1, topic: "run", type: "choice", q: "とうるい（盗塁）で スタートするのは いつ？", choices: ["ピッチャーが バッターに なげはじめたら", "キャッチャーが ボールを とってから", "いつでも いい"], a: 0,
+    scene: { show: "positions", runners: [1], highlight: ["P"] },
+    explain: "ピッチャーが バッターへ なげはじめたら スタート。早すぎると けんせいで アウトに なっちゃうよ。" },
+  { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー一るい。とうるいを する ランナーは どこを めざす？", a: "2",
+    scene: { show: "positions", runners: [1] },
+    explain: "一るいランナーの とうるいは 二るいへ。キャッチャーが 二るいに なげて アウトを ねらってくるよ。" },
+  { level: 1, topic: "run", type: "choice", q: "ランナーが いる るいへ ピッチャーが ボールを なげて、アウトを ねらうことを なんという？", choices: ["けんせい（牽制）", "ボーク", "とうるい"], a: 0,
+    scene: { show: "positions", runners: [1], ball: ["P", "1B"], line: true },
+    explain: "「けんせい」。ランナーが るいから はなれすぎて いると、タッチされて アウトに なるよ。" },
+  { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー一るい。ピッチャーが けんせい！ ランナーは どこへ？", a: "1",
+    scene: { show: "positions", runners: [1], ball: ["P", "1B"], line: true },
+    explain: "すぐに 一るいへ もどる！ 手か 足で ベースに タッチすれば セーフだよ。" },
+  { level: 1, topic: "run", type: "choice", q: "ランナーが 次の るいへ 行きやすいように、るいから 少し はなれて 待つことを なんという？", choices: ["リード", "ハーフウェイ", "タッチアップ"], a: 0,
+    scene: { show: "positions", runners: [1] },
+    explain: "「リード」。はなれすぎると けんせいで アウト、ちかすぎると 次の るいが 遠い。ちょうど いい きょりを 見つけよう。" },
+  { level: 1, topic: "run", type: "choice", q: "リードしている とき、ランナーは どこを 見る？", choices: ["ピッチャー", "外野", "ベンチ"], a: 0,
+    scene: { show: "positions", runners: [1], highlight: ["P"] },
+    explain: "ピッチャーから 目を はなさない。けんせいが きたら すぐ もどれるし、なげはじめたら スタートできるよ。" },
+
+  // フライとランナー
+  { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー一るい、ノーアウト。センターフライを とられた！ ランナーは どこへ？", a: "1",
+    scene: { show: "positions", runners: ["1-2"], count: { b: 0, s: 0, o: 0 }, ball: ["home", "CF"], fly: true, caught: true },
+    explain: "フライが とられたら、もとの るい（一るい）に もどる！ もどる前に ボールが 一るいに とどくと アウトだよ。" },
+  { level: 1, topic: "run", type: "choice", q: "フライが とられたのに、ランナーが もとの るいに もどらなかったら？", choices: ["ボールが るいに とどくと アウト", "なにも おこらない", "次の るいに すすめる"], a: 0,
+    scene: { show: "positions", runners: ["1-2"], ball: ["home", "RF"], fly: true, caught: true },
+    explain: "もどる前に ボールを るいに おくられると アウト。バッターと あわせて 2つ アウト（ダブルプレー）に なっちゃう。" },
+  { level: 1, topic: "run", type: "choice", q: "ツーアウト、ランナー二るい。外野に フライ！ ランナーは どうする？", choices: ["うった しゅんかん 全力で 走る", "二るいに もどって 待つ", "まんなかで 止まって 見る"], a: 0,
+    scene: { show: "positions", runners: [2], count: { b: 1, s: 1, o: 2 }, ball: ["home", "LF"], fly: true },
+    explain: "ツーアウトなら、とられたら どうせ 3アウトで こうたい。だから まよわず 全力で 走る！ おちたら 1点かも。" },
+  { level: 1, topic: "run", type: "choice", q: "ワンアウト、ランナー三るい。外野に 大きな フライ！ ランナーは？", choices: ["三るいに ついて、とったら ホームへ走る", "すぐに ホームへ 走る", "二るいへ もどる"], a: 0,
+    scene: { show: "positions", runners: [3], count: { b: 0, s: 1, o: 1 }, ball: ["home", "CF"], fly: true },
+    explain: "これが タッチアップ。三るいに 足を つけて 待ち、とった しゅんかんに ホームへ ダッシュ！" },
+  { level: 1, topic: "run", type: "choice", q: "タッチアップで 走りだして いいのは いつ？", choices: ["外野手の グラブに ボールが ふれた しゅんかん", "ボールが 地面に おちてから", "しんぱんが 手を あげてから"], a: 0,
+    scene: { show: "positions", runners: [3], ball: ["home", "RF"], fly: true, caught: true },
+    explain: "グラブに ふれた しゅんかんから OK。それより 早く はなれると、るいに もどされて アウトに なるかも。" },
+  { level: 1, topic: "run", type: "choice", q: "ノーアウト、ランナー一るい。外野に フライ。とれるか わからない！ ランナーは？", choices: ["一るいと 二るいの まんなかで 見る", "一るいで じっと 待つ", "全力で 三るいまで 走る"], a: 0,
+    scene: { show: "positions", runners: ["1-2"], count: { b: 0, s: 0, o: 0 }, ball: ["home", "LF"], fly: true },
+    explain: "まんなかで 見るのを「ハーフウェイ」という。おちたら 次の るいへ、とられたら 一るいへ もどる。どっちにも 行けるね。" },
+  { level: 1, topic: "run", type: "choice", q: "フライが おちた（ヒットに なった）！ ランナーは？", choices: ["次の るいへ 走る", "もとの るいに もどる", "その場で 止まる"], a: 0,
+    scene: { show: "positions", runners: ["1-2"], ball: ["home", "CF"], fly: true, caught: false },
+    explain: "おちたら ヒット。バッターが 一るいに 来るから、ランナーは 次の るいへ 走らないと いけないよ。" },
+  { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー二るい、ワンアウト。ライトフライが とられた！ ランナーが セーフに なるには どこ？", a: "2",
+    scene: { show: "positions", runners: ["2-3"], count: { b: 2, s: 1, o: 1 }, ball: ["home", "RF"], fly: true, caught: true },
+    explain: "もとの 二るいに もどれば セーフ。もどってから 三るいを ねらう（タッチアップ）ことも できるよ。" },
+  { level: 1, topic: "run", type: "choice", q: "ライナー（ノーバウンドの はやい 打球）が とられたら？", choices: ["フライと おなじで ランナーは もどる", "ゴロと おなじで 走る", "ファウルに なる"], a: 0,
+    scene: { show: "positions", runners: ["1-2"], ball: ["home", "SS"], line: true, caught: true },
+    explain: "ノーバウンドで とられたら、フライも ライナーも おなじ。ランナーは もとの るいへ もどる！" },
+  { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー一るい、ワンアウト。ショートが ライナーを とった！ ランナーが とび出している。どこに なげれば ダブルプレー？", a: "1",
+    scene: { show: "positions", runners: ["1-2"], count: { b: 0, s: 0, o: 1 }, ball: ["home", "SS"], line: true, caught: true },
+    explain: "ランナーが もどる前に 一るいへ ボールが とどけば アウト。これで 3アウト チェンジ！" },
+  { level: 1, topic: "run", type: "choice", q: "ワンアウト、ランナー三るい。内野に フライ。ランナーは？", choices: ["三るいに もどって 待つ", "ホームへ 走る", "まんなかで 見る"], a: 0,
+    scene: { show: "positions", runners: [3], count: { b: 0, s: 0, o: 1 }, ball: ["home", "SS"], fly: true },
+    explain: "内野フライは ホームまで 近いので、タッチアップしても アウトに なりやすい。三るいで 待とう。" },
+  { level: 1, topic: "run", type: "choice", q: "ツーアウトで フライが とられたら？", choices: ["3アウトで こうたい", "ランナーは もどる", "もう1回 打てる"], a: 0,
+    scene: { show: "positions", runners: [1], count: { b: 0, s: 0, o: 2 }, ball: ["home", "CF"], fly: true, caught: true },
+    explain: "3つめの アウトで こうたい。だから ツーアウトの ときは、うったら すぐ 走って いいんだね。" },
+  { level: 1, topic: "run", type: "choice", q: "フライが あがったら、まず なにを 見る？", choices: ["ボールと 外野手", "ベンチ", "スコアボード"], a: 0,
+    scene: { show: "positions", runners: [2], ball: ["home", "CF"], fly: true },
+    explain: "ボールが とられるか おちるかで、もどるか 走るかが きまる。ボールから 目を はなさないで！" },
+];
+
+const LEVELS = {
+  1: { name: "初級", desc: "ポジション、野球のことば、フライ・盗塁・けん制のときのランナーの動き。" },
+  2: { name: "中級", desc: "ランナーがいる場面で「どこに投げる？」。作戦や記録のことばも。" },
+};
+const RUN_LESSON = [
+  "フライや ライナーが とられたら、ランナーは もとの るいに もどる。",
+  "もどる前に ボールが るいに とどくと アウト。",
+  "とった しゅんかん（グラブに ふれたら）から 次の るいへ 走って いい。これが タッチアップ。",
+  "とれるか わからない 外野フライは、るいと るいの まんなかで 見る（ハーフウェイ）。",
+  "ツーアウトなら、うった しゅんかんに 全力で 走る！",
+  "けんせいが きたら、すぐ もとの るいに もどる。",
+];
+const LEVEL_IDS = Object.keys(LEVELS).map(Number);
+const ROUND = 5;
+const DEFAULT_TYPES = [
+  { id: "swing", name: "素振り", unit: "回" },
+  { id: "dash", name: "坂ダッシュ", unit: "本" },
+];
+
+// ---- 記録の保存（Google スプレッドシートに 送る）----
+// 1. 押したら すぐ 画面に 反映して、操作を「送るリスト」に入れる
+// 2. Google に 送れたら リストから 消す。送れなかったら iPad に ためておき、あとで 自動で 送る
+// 3. Google から もらった 最新の状態を iPad にも 写しておく（つながらない ときも 見られるように）
+const CACHE = "baseball-cache-v2", QUEUE = "baseball-queue-v2";
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const blank = () => ({ types: DEFAULT_TYPES.map(t => ({ ...t })), days: {}, quiz: { clears: {} } });
+let base = lsGet(CACHE, null) || blank(); // Google から もらった 状態
+let queue = lsGet(QUEUE, []);             // まだ Google に 届いていない 操作
+let state;                                // 画面に 出す 状態 = base + queue
+const sync = { online: null, busy: false };
+let screen = null;                        // 今の画面（Google から 新しい状態が 来たら かきなおす）
+
+function applyOp(st, op) {
+  if (op.op === "add" || op.op === "note") {
+    const day = st.days[op.date] || (st.days[op.date] = {});
+    const r = day[op.type] || (day[op.type] = { n: 0 });
+    if (op.op === "add") r.n = Math.max(0, r.n + op.delta);
+    else if (op.note) r.note = op.note; else delete r.note;
+    if (r.n === 0 && !r.note && !r.videos?.length) { delete day[op.type]; if (!Object.keys(day).length) delete st.days[op.date]; }
+  } else if (op.op === "type_add") {
+    if (!st.types.some(t => t.id === op.id)) st.types.push({ id: op.id, name: op.name, unit: op.unit || "回" });
+  } else if (op.op === "type_hide") {
+    const t = st.types.find(t => t.id === op.id); if (t) t.hidden = !!op.hidden;
+  } else if (op.op === "quiz") {
+    if (!op.review && op.score === op.total) st.quiz.clears[op.level] = (st.quiz.clears[op.level] || 0) + 1;
+  }
+}
+function rebuild() {
+  state = structuredClone(base);
+  state.quiz ||= { clears: {} };
+  for (const op of queue) applyOp(state, op);
+}
+rebuild();
+
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+function send(op) {
+  op.id = newId();
+  queue.push(op); lsSet(QUEUE, queue);
+  applyOp(state, op);
+  flush();
+}
+// データ置き場（Google Apps Script の ウェブアプリ）の せってい
+// せっていリンク  https://…/baseball-quest/#gas=<GASのURL>&k=<合言葉>  を 開くと 覚える
+const CFG = "baseball-config-v1";
+let cfg = lsGet(CFG, null);
+function readSetupLink() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (q.get("gas") && q.get("k")) { cfg = { url: q.get("gas"), key: q.get("k") }; lsSet(CFG, cfg); return true; }
+}
+readSetupLink();
+window.addEventListener("hashchange", () => { if (readSetupLink()) { sync.online = null; flush(); } });
+async function api(path, body) {
+  if (!cfg || !/^https:\/\/script\.google(usercontent)?\.com\//.test(cfg.url)) throw new Error("no config");
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
+  try {
+    // text/plain で 送ると ブラウザの 事前確認（CORS プリフライト）が いらない
+    const r = path === "api/state"
+      ? await fetch(`${cfg.url}?fn=state&k=${encodeURIComponent(cfg.key)}`, { signal: ctl.signal, cache: "no-store" })
+      : await fetch(cfg.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ k: cfg.key, fn: "ops", ops: body }), signal: ctl.signal });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j;
+  } finally { clearTimeout(tm); }
+}
+// Google と やりとりする（送るものが なければ 最新の状態を もらうだけ）
+async function flush() {
+  if (sync.busy) return;
+  sync.busy = true;
+  const was = sync.online;
+  const batch = queue.slice();
+  try {
+    const j = batch.length ? (await api("api/ops", batch)).state : await api("api/state");
+    queue = queue.slice(batch.length); lsSet(QUEUE, queue);
+    base = j; lsSet(CACHE, base);
+    sync.online = true;
+  } catch { sync.online = false; }
+  sync.busy = false;
+  if (sync.online && queue.length) return flush();
+  const before = JSON.stringify(state);
+  rebuild();
+  // 状態や つながり方が 変わったら、入力中でなければ 画面を かきなおす
+  const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (screen && !typing && (before !== JSON.stringify(state) || was !== sync.online)) screen();
+  else updateSyncNote();
+}
+setInterval(flush, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) flush(); });
+
+function syncNote() {
+  const p = h(`<p class="sync hint" role="status"></p>`);
+  fillSync(p); return p;
+}
+function fillSync(p) {
+  const n = queue.length;
+  p.classList.toggle("off", sync.online === false);
+  p.textContent = !cfg ? "おうちの人へ: 記録の ほぞん先が まだ せっていされていません（下の「おうちの人へ」から）"
+    : sync.online === null ? "Google に つないでいます…"
+    : sync.online ? (n ? `Google に 送っています…（${n}件）` : "✓ Google に ほぞんずみ")
+    : `インターネットに つながっていません。${n ? `iPad に ${n}件 ためています（つながったら 自動で 送ります）` : "見るだけ できます"}`;
+}
+function updateSyncNote() { document.querySelectorAll(".sync").forEach(fillSync); }
+
+function medalFor(n) {
+  if (n >= 10) return ["gold", "金"];
+  if (n >= 5) return ["silver", "銀"];
+  if (n >= 1) return ["bronze", "銅"];
+  return ["none", "?"];
+}
+function nextGoal(n) { return n < 1 ? 1 : n < 5 ? 5 : n < 10 ? 10 : null; }
+
+// ---- SVG ----
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function drawField(scene, tap) {
+  const svg = el("svg", { viewBox: "0 0 400 380", class: "field", role: "img", "aria-label": "野球のグラウンド" });
+  el("rect", { x: 0, y: 0, width: 400, height: 380, class: "f-foul", rx: 14 }, svg);
+  el("path", { d: "M200,318 L20,138 A230,230 0 0 1 380,138 Z", class: "f-grass" }, svg);
+  el("path", { d: "M20,138 A230,230 0 0 1 380,138", class: "f-fence" }, svg);
+  el("path", { d: "M200,338 L110,248 Q200,98 290,248 Z", class: "f-dirt" }, svg);
+  el("polygon", { points: "200,300 254,246 200,192 146,246", class: "f-grass" }, svg);
+  el("circle", { cx: 200, cy: 252, r: 13, class: "f-dirt" }, svg);
+  el("circle", { cx: 200, cy: 322, r: 22, class: "f-dirt" }, svg);
+  el("path", { d: "M20,138 L200,318 L380,138", class: "f-chalk" }, svg);
+  // ベース
+  for (const k of [1, 2, 3]) {
+    const [x, y] = BASES[k];
+    el("rect", { x: x - 6, y: y - 6, width: 12, height: 12, class: "f-base", transform: `rotate(45 ${x} ${y})` }, svg);
+  }
+  el("path", { d: "M193,313 h14 v6 l-7,7 l-7,-7 z", class: "f-base" }, svg);
+
+  // ボールのうごき
+  if (scene.ball) {
+    const [x1, y1] = pointOf(scene.ball[0]);
+    const [x2, y2] = pointOf(scene.ball[1]);
+    // フライは高い山なり、ライナーはまっすぐ
+    const lift = scene.line ? 0 : scene.fly || /F$/.test(scene.ball[1]) ? 70 : 10;
+    // 打球の向きに対して横にふくらませる（まっすぐセンターへのフライも山なりに見える）
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+    const mx = (x1 + x2) / 2 + (dy / len) * lift * 0.7, my = (y1 + y2) / 2 - (dx / len) * lift * 0.7;
+    el("path", { d: `M${x1},${y1} Q${mx},${my} ${x2},${y2 + 14}`, class: "ball-path" }, svg);
+  }
+
+  // 守備の人
+  const show = tap?.target === "position" ? "positions" : scene.show;
+  if (show === "positions") {
+    for (const k in POS) {
+      const { xy: [x, y], num, name } = POS[k];
+      const hl = scene.highlight?.includes(k);
+      const c = el("circle", { cx: x, cy: y, r: 14, class: "p-dot" + (hl ? " hl" : ""), "data-pos": k }, svg);
+      el("text", { x, y, class: "p-label" }, svg).textContent = scene.numbers ? num : "";
+      if (scene.labels || (tap?.target === "position" && tap.revealed)) el("text", { x, y: y + 26, class: "p-name" }, svg).textContent = name;
+      if (tap?.target === "position") {
+        if (tap.revealed) {
+          if (k === tap.answer) c.classList.add("answer");
+          else if (k === tap.picked) c.classList.add("miss");
+        } else {
+          const h = el("circle", { cx: x, cy: y, r: 24, class: "hit", tabindex: 0, role: "button", "aria-label": "ここ" }, svg);
+          h.addEventListener("click", () => tap.onPick(k));
+          h.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap.onPick(k); } });
+        }
+      }
+    }
+  }
+
+  // ランナー
+  for (const r of scene.runners || []) {
+    const [x, y] = runnerAt(r);
+    const off = typeof r === "number" ? 12 : 0;
+    el("circle", { cx: x + off, cy: y - off, r: 10, class: "runner" }, svg);
+    el("text", { x: x + off, y: y - off, class: "runner-t" }, svg).textContent = "走";
+  }
+
+  // フライを とった / おちた
+  if (scene.ball && scene.caught !== undefined) {
+    const [x, y] = pointOf(scene.ball[1]);
+    const [bx, by] = scene.caught ? [x + 13, y - 11] : [x + 22, y + 18];
+    el("circle", { cx: bx, cy: by, r: 6, class: "ball" }, svg);
+    const t = el("text", { x, y: y - 26, class: "p-name callout" }, svg);
+    t.textContent = scene.caught ? "とった！" : "おちた！";
+  }
+
+  // ベースをタップ
+  if (tap?.target === "base") {
+    for (const k of ["home", 1, 2, 3]) {
+      const key = String(k);
+      const [x, y] = BASES[k];
+      if (tap.revealed) {
+        if (key === tap.answer) el("circle", { cx: x, cy: y, r: 20, class: "tap-ok" }, svg);
+        else if (key === tap.picked) el("circle", { cx: x, cy: y, r: 20, class: "tap-ng" }, svg);
+        if (key === tap.answer || key === tap.picked) {
+          el("text", { x, y: y + (k === "home" ? -30 : 32), class: "p-name" }, svg).textContent = BASE_NAMES[k];
+        }
+      } else {
+        el("circle", { cx: x, cy: y, r: 18, class: "hit-ring" }, svg);
+        const h = el("circle", { cx: x, cy: y, r: 26, class: "hit", tabindex: 0, role: "button", "aria-label": BASE_NAMES[k] }, svg);
+        h.addEventListener("click", () => tap.onPick(key));
+        h.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap.onPick(key); } });
+      }
+    }
+  }
+
+  // B S O ランプ
+  if (scene.count) {
+    const g = el("g", { transform: "translate(12 12)" }, svg);
+    el("rect", { x: 0, y: 0, width: 92, height: 66, rx: 8, class: "bso-bg" }, g);
+    [["B", "b", 3, "bso-b"], ["S", "s", 2, "bso-s"], ["O", "o", 2, "bso-o"]].forEach(([t, key, max, cls], i) => {
+      const y = 13 + i * 20;
+      el("text", { x: 9, y, class: "bso-t" }, g).textContent = t;
+      for (let j = 0; j < max; j++) {
+        el("circle", { cx: 32 + j * 18, cy: y, r: 6.5, class: j < scene.count[key] ? cls : "bso-off" }, g);
+      }
+    });
+  }
+  return svg;
+}
+
+// ---- 画面 ----
+const app = document.getElementById("app");
+const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+function header(sub, title = "野球クイズ") {
+  return h(`<header class="board">
+    <div><h1>${title}</h1><div class="sub">${sub}</div></div>
+    <div class="lamps" aria-hidden="true">B <span class="lamp on"></span><span class="lamp on"></span><span class="lamp"></span></div>
+  </header>`);
+}
+
+function home() {
+  screen = home;
+  app.replaceChildren(header("ルールと ポジションを おぼえよう"), tabs("quiz"));
+  const levels = h(`<div class="levels"></div>`);
+  for (const lv of LEVEL_IDS) {
+    const L = LEVELS[lv];
+    const count = QUESTIONS.filter(q => q.level === lv).length;
+    const b = h(`<button class="level" id="lv${lv}">
+      <span class="name">${L.name}</span>
+      <span class="desc">${L.desc}</span>
+      <span class="desc">${ROUND}問 ／ ぜんぶで ${count}問から出るよ</span>
+      <span class="go">はじめる</span>
+    </button>`);
+    b.addEventListener("click", () => start(lv));
+    levels.appendChild(b);
+  }
+  app.appendChild(levels);
+  const learn = h(`<button class="ghost learn">ランナーの おやくそくを 読む（フライ・盗塁・けん制）</button>`);
+  learn.addEventListener("click", lesson);
+  app.appendChild(learn);
+
+  const box = h(`<section class="badges"><h2>あつめたバッジ</h2><div class="badge-row"></div>
+    <p class="hint">${ROUND}問 ぜんぶ正解で 1回クリア。1回で銅、5回で銀、10回で金になるよ。</p></section>`);
+  const row = box.querySelector(".badge-row");
+  for (const lv of LEVEL_IDS) {
+    const n = state.quiz.clears[lv] || 0;
+    const [cls, label] = medalFor(n);
+    const goal = nextGoal(n);
+    row.appendChild(h(`<div class="badge"><div class="medal ${cls}">${label}</div>
+      <div>${LEVELS[lv].name}マスター<small>クリア ${n}回${goal ? `・あと${goal - n}回で次のバッジ` : "・金バッジ ゲット！"}</small></div></div>`));
+  }
+  app.appendChild(box);
+}
+
+let round = null;
+
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// 問題の前に読む「おぼえよう」
+function lesson() {
+  screen = null;
+  app.replaceChildren(header("ランナーの おやくそく"));
+  const box = h(`<section class="lesson"><h2>おぼえよう</h2><ol></ol></section>`);
+  for (const line of RUN_LESSON) {
+    const li = document.createElement("li");
+    li.textContent = line;
+    box.querySelector("ol").appendChild(li);
+  }
+  app.appendChild(box);
+  app.appendChild(drawField({ show: "positions", runners: ["1-2"], ball: ["home", "CF"], fly: true, caught: true }));
+  const go = h(`<button class="next">初級クイズを はじめる</button>`);
+  go.addEventListener("click", () => start(1));
+  const back = h(`<button class="quit">もどる</button>`);
+  back.addEventListener("click", home);
+  app.append(go, back);
+}
+
+// review: まちがえた問題だけを もう一回（バッジの回数には 数えない）
+function start(level, review) {
+  // 初級は ランナーの問題を 毎回 2問 まぜる
+  let pool = review;
+  if (!pool) {
+    const qs = QUESTIONS.filter(q => q.level === level);
+    const run = shuffle(qs.filter(q => q.topic === "run")).slice(0, 2);
+    pool = shuffle(run.concat(shuffle(qs.filter(q => q.topic !== "run")).slice(0, ROUND - run.length)));
+  }
+  screen = null;
+  round = { level, qs: pool, i: 0, results: [], review: !!review };
+  showQuestion();
+}
+
+function progress() {
+  const d = h(`<div class="dots" aria-label="${round.i + 1}問目 / ${round.qs.length}問"></div>`);
+  round.qs.forEach((_, k) => {
+    const r = round.results[k];
+    d.appendChild(h(`<span class="dot${r === true ? " ok" : r === false ? " ng" : ""}${k === round.i ? " now" : ""}"></span>`));
+  });
+  return d;
+}
+
+function showQuestion(state = {}) {
+  const q = round.qs[round.i];
+  const answered = state.picked !== undefined;
+  app.replaceChildren();
+
+  const head = h(`<div class="qhead"></div>`);
+  head.appendChild(progress());
+  const quit = h(`<button class="quit">やめる</button>`);
+  quit.addEventListener("click", home);
+  head.appendChild(quit);
+  app.appendChild(head);
+
+  app.appendChild(h(`<div><div class="qtag">${LEVELS[round.level].name}・${round.i + 1}問目</div><p class="qtext"></p></div>`));
+  app.querySelector(".qtext").textContent = q.q;
+
+  const scene = q.scene || { show: "none" };
+  if (q.type === "tap") {
+    app.appendChild(drawField(scene, {
+      target: q.target, answer: q.a, picked: state.picked, revealed: answered,
+      onPick: k => answer(k === q.a, k),
+    }));
+    if (!answered) app.appendChild(h(`<p class="tapnote">${q.target === "base" ? "ベース（るい）を タップしてね" : "まもっている人を タップしてね"}</p>`));
+  } else {
+    if (scene.show !== "none" || scene.count || scene.ball || scene.runners) app.appendChild(drawField(scene));
+    const order = state.order || shuffle(q.choices.map((_, k) => k));
+    const box = h(`<div class="choices"></div>`);
+    order.forEach(k => {
+      const b = h(`<button class="choice"></button>`);
+      b.textContent = q.choices[k];
+      if (answered) {
+        b.disabled = true;
+        if (k === q.a) b.classList.add("right");
+        else if (k === state.picked) b.classList.add("wrong");
+      } else b.addEventListener("click", () => answer(k === q.a, k, order));
+      box.appendChild(b);
+    });
+    app.appendChild(box);
+  }
+
+  if (answered) {
+    const ok = state.ok;
+    const res = h(`<div class="result" role="status">
+      <div class="mark ${ok ? "ok" : "ng"}">${ok ? "○" : "×"}</div>
+      <div class="verdict">${ok ? "せいかい！" : "おしい！"}</div>
+      <p></p></div>`);
+    res.querySelector("p").textContent = q.explain;
+    app.appendChild(res);
+    const last = round.i === round.qs.length - 1;
+    const next = h(`<button class="next">${last ? "けっかを見る" : "つぎの問題"}</button>`);
+    next.addEventListener("click", () => { if (last) finish(); else { round.i++; showQuestion(); } });
+    app.appendChild(next);
+    next.focus({ preventScroll: true });
+  }
+}
+
+function answer(ok, picked, order) {
+  round.results[round.i] = ok;
+  showQuestion({ picked, ok, order });
+}
+
+function finish() {
+  const score = round.results.filter(Boolean).length;
+  const total = round.qs.length;
+  const perfect = score === total && !round.review;
+  const missed = round.qs.filter((_, k) => !round.results[k]);
+  let msg;
+  screen = null;
+  send({ op: "quiz", level: round.level, score, total, review: round.review, at: new Date().toISOString() });
+  const n = state.quiz.clears[round.level] || 0;
+  const [cls, label] = medalFor(n);
+  if (perfect) msg = n === 1 || n === 5 || n === 10 ? `新しいバッジを ゲット！（クリア ${n}回）` : `クリア ${n}回め！ ${nextGoal(n) ? `あと${nextGoal(n) - n}回で 次のバッジ` : "金バッジ キープ！"}`;
+  else if (round.review) msg = missed.length ? "まだ まちがえた 問題が あるよ。もう一回 やってみよう！" : "ぜんぶ わかったね！ 次は 5問 ぜんぶ正解で バッジを ねらおう。";
+  else msg = score >= 3 ? "あと少し！ ぜんぶ正解で バッジに 近づくよ。" : "まちがえた 問題は 説明を 読んで もう一回 ちょうせん！";
+
+  app.replaceChildren(header(`${LEVELS[round.level].name}の けっか`));
+  const f = h(`<section class="finish">
+    <div class="score">${score}<span> / ${total}</span></div>
+    ${perfect ? `<div class="medal ${cls}">${label}</div>` : ""}
+    <p></p>
+    <div class="row"></div></section>`);
+  f.querySelector("p").textContent = msg;
+  const row = f.querySelector(".row");
+  if (missed.length) {
+    const retry = h(`<button class="next">まちがえた ${missed.length}問を もう一回</button>`);
+    retry.addEventListener("click", () => start(round.level, missed));
+    row.appendChild(retry);
+  }
+  const again = h(`<button class="${missed.length ? "ghost" : "next"}">あたらしい 5問</button>`);
+  again.addEventListener("click", () => start(round.level));
+  const back = h(`<button class="ghost">はじめに もどる</button>`);
+  back.addEventListener("click", home);
+  row.append(again, back);
+  app.appendChild(f);
+}
+
+// ======================================================
+// ---- 自主練の きろく ----
+// データの形（スプレッドシートから 作られる）:
+//   types: [{ id, name, unit: "回"|"本", hidden }]
+//   days:  { "2026-11-29": { swing: { n: 120, note: "ひじに 気をつけた" }, dash: { n: 6 } } }
+// クエスト（親の確認つきバッジ）は、あとで days を集計して判定する予定。
+// ======================================================
+// 累計バッジの目標（単位ごと）
+const MILESTONES = { "回": [100, 500, 1000, 3000, 5000, 10000], "本": [10, 50, 100, 300, 500, 1000] };
+const STEPS = { "回": [1, 5, 10], "本": [1, 2, 5] };
+const pui = { type: null, day: 0, msg: "" }; // day: 0=きょう, 1=きのう
+
+// ---- 日付 ----
+const pad2 = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
+function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 6) % 7)); } // 月曜はじまり
+
+function rec(date, id) { return state.days[date]?.[id]; }
+function countOn(date, id) { return rec(date, id)?.n || 0; }
+function totalOf(id) { let s = 0; for (const k in state.days) s += state.days[k][id]?.n || 0; return s; }
+function anyOn(date) { const d = state.days[date]; return !!d && Object.values(d).some(r => r.n > 0); }
+function setNote(date, id, text) { send({ op: "note", date, type: id, note: text }); }
+// あとでクエスト判定に使う: 期間内の合計回数
+function sumBetween(id, from, to) { let s = 0; for (let d = new Date(from); d <= to; d = addDays(d, 1)) s += countOn(ymd(d), id); return s; }
+
+function change(id, delta) {
+  const date = ymd(addDays(new Date(), -pui.day));
+  const before = totalOf(id);
+  send({ op: "add", date, type: id, delta });
+  const t = state.types.find(x => x.id === id);
+  const hit = (MILESTONES[t.unit] || []).find(m => before < m && totalOf(id) >= m);
+  pui.msg = hit ? `🎉 ${t.name} ${hit.toLocaleString()}${t.unit} たっせい！ バッジ ゲット！` : "";
+  practice();
+}
+
+// ---- 画面 ----
+function tabs(on) {
+  const t = h(`<nav class="tabs" aria-label="きりかえ">
+    <button class="tab${on === "quiz" ? " on" : ""}">クイズ</button>
+    <button class="tab${on === "practice" ? " on" : ""}">れんしゅう きろく</button></nav>`);
+  const [a, b] = t.querySelectorAll("button");
+  a.addEventListener("click", home);
+  b.addEventListener("click", practice);
+  return t;
+}
+
+function practice() {
+  screen = practice;
+  const types = state.types.filter(t => !t.hidden);
+  if (!types.some(t => t.id === pui.type)) pui.type = types[0]?.id;
+  const T = types.find(t => t.id === pui.type);
+  const now = new Date();
+  const date = ymd(addDays(now, -pui.day));
+
+  app.replaceChildren(header("やった ぶんだけ ふえていくよ", "れんしゅう きろく"), tabs("practice"));
+
+  // 1) 練習をえらぶ + 回数を入れる
+  const card = h(`<section class="card">
+    <label class="pick">なにを れんしゅうした？<select></select></label>
+    <div class="daysw"><button>きょう</button><button>きのう</button></div>
+    <div><div class="big-num"></div><p class="big-cap"></p></div>
+    <div class="pad"></div>
+  </section>`);
+  const sel = card.querySelector("select");
+  for (const t of types) { const o = document.createElement("option"); o.value = t.id; o.textContent = t.name; o.selected = t.id === pui.type; sel.appendChild(o); }
+  sel.addEventListener("change", () => { pui.type = sel.value; pui.msg = ""; if (!vui.busy) vui.msg = ""; practice(); });
+  card.querySelectorAll(".daysw button").forEach((b, i) => {
+    b.classList.toggle("on", i === pui.day);
+    b.addEventListener("click", () => { pui.day = i; pui.msg = ""; practice(); });
+  });
+  if (!T) { app.appendChild(card); card.querySelector(".pad").replaceWith(h(`<p class="hint">練習が ありません。下の「おうちの人へ」から ついかしてね。</p>`)); }
+  else {
+    const n = countOn(date, T.id);
+    card.querySelector(".big-num").innerHTML = `${n.toLocaleString()}<small>${T.unit}</small>`;
+    card.querySelector(".big-cap").textContent = `${pui.day ? "きのう" : "きょう"}の ${T.name}（${Number(date.slice(5, 7))}/${Number(date.slice(8))}）`;
+    const padEl = card.querySelector(".pad");
+    const steps = STEPS[T.unit] || [1, 5, 10];
+    for (const s of steps) { const b = h(`<button aria-label="${s}${T.unit} ふやす">+${s}</button>`); b.addEventListener("click", () => change(T.id, s)); padEl.appendChild(b); }
+    for (const s of [1, steps[2]]) { const b = h(`<button class="minus" aria-label="${s}${T.unit} へらす">−${s}</button>`); b.disabled = n === 0; b.addEventListener("click", () => change(T.id, -Math.min(s, n))); padEl.appendChild(b); }
+    padEl.appendChild(h(`<span></span>`));
+
+    // びこう（メモ）
+    const memo = h(`<label class="pick" style="font-size:16px">びこう（なくても OK）<textarea rows="2" maxlength="200" placeholder="例: ひじを 上げるのを 気をつけた"></textarea></label>`);
+    const ta = memo.querySelector("textarea");
+    ta.value = rec(date, T.id)?.note || "";
+    ta.addEventListener("change", () => setNote(date, T.id, ta.value.trim()));
+    card.appendChild(memo);
+    card.appendChild(videoBox(date, T));
+    if (pui.msg) { const m = h(`<p class="msg" role="status"></p>`); m.textContent = pui.msg; card.appendChild(m); }
+    card.appendChild(syncNote());
+    app.appendChild(card);
+
+    // 2) 今週 と 累計
+    const ws = weekStart(now);
+    const weekSum = sumBetween(T.id, ws, now);
+    let weekDays = 0;
+    for (let i = 0; i < 7; i++) if (anyOn(ymd(addDays(ws, i)))) weekDays++;
+    const stats = h(`<section class="card"><h2>${T.name}の きろく</h2>
+      <div class="tiles">
+        <div class="tile"><b>${weekSum.toLocaleString()}</b><span>こんしゅう（${T.unit}）</span></div>
+        <div class="tile"><b>${totalOf(T.id).toLocaleString()}</b><span>これまで ぜんぶ</span></div>
+        <div class="tile"><b>${weekDays}<small style="font-size:.5em">日</small></b><span>こんしゅう れんしゅうした日</span></div>
+      </div>
+      <div class="week"></div>
+      <p class="hint">れんしゅうした日（どの練習でも）に 赤い丸が つくよ。毎日じゃなくて だいじょうぶ！</p>
+      <div class="bars" role="img"></div>
+      <p class="hint">さいきんの 2しゅうかん（赤が きょう）</p>
+    </section>`);
+    const wk = stats.querySelector(".week");
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(ws, i);
+      wk.appendChild(h(`<div class="${ymd(d) === ymd(now) ? "today" : ""}">${WD[d.getDay()]}<i class="${anyOn(ymd(d)) ? "on" : ""}"></i></div>`));
+    }
+    const bars = stats.querySelector(".bars");
+    const vals = [];
+    for (let i = 13; i >= 0; i--) { const d = addDays(now, -i); vals.push([d, countOn(ymd(d), T.id)]); }
+    const max = Math.max(1, ...vals.map(v => v[1]));
+    bars.setAttribute("aria-label", vals.map(([d, v]) => `${d.getMonth() + 1}/${d.getDate()} ${v}${T.unit}`).join("、"));
+    for (const [d, v] of vals) {
+      bars.appendChild(h(`<div class="bar${ymd(d) === ymd(now) ? " today" : ""}"><em>${v || ""}</em><i style="height:${(v / max) * 100}%"></i><span>${d.getDate()}</span></div>`));
+    }
+    const notes = [];
+    for (let i = 0; i < 30 && notes.length < 5; i++) { const d = addDays(now, -i); const r = rec(ymd(d), T.id); if (r?.note) notes.push([d, r]); }
+    if (notes.length) {
+      const ul = h(`<div><h3 style="margin:0 0 6px;font-size:16px">さいきんの びこう</h3><ul class="typelist"></ul></div>`);
+      for (const [d, r] of notes) { const li = h(`<li><span></span><small class="hint" style="flex:none"></small></li>`); li.querySelector("span").textContent = r.note; li.querySelector("small").textContent = `${d.getMonth() + 1}/${d.getDate()}・${r.n}${T.unit}`; ul.querySelector("ul").appendChild(li); }
+      stats.appendChild(ul);
+    }
+    app.appendChild(stats);
+
+    // 3) 累計バッジ
+    const total = totalOf(T.id);
+    const ms = MILESTONES[T.unit] || [];
+    const next = ms.find(m => total < m);
+    const bx = h(`<section class="badges"><h2>${T.name}バッジ</h2><div class="badge-row"></div>
+      <p class="hint">${next ? `あと ${(next - total).toLocaleString()}${T.unit}で ${next.toLocaleString()}${T.unit}バッジ！` : "ぜんぶの バッジを ゲット！ すごい！"}</p></section>`);
+    const cls = ["bronze", "bronze", "silver", "silver", "gold", "gold"];
+    ms.forEach((m, i) => {
+      const got = total >= m;
+      bx.querySelector(".badge-row").appendChild(h(`<div class="medal ${got ? cls[i] : "none"}" title="${m}${T.unit}">${m >= 1000 ? m / 1000 + "千" : m}</div>`));
+    });
+    app.appendChild(bx);
+  }
+
+  app.appendChild(parentPanel());
+}
+
+// ---- 動画（Google ドライブに 保存して、その日の 記録に ひもづける）----
+const VIDEO_MAX_MB = 25;
+const vui = { busy: false, msg: "", err: false };
+function videoBox(date, T) {
+  const box = h(`<div class="videos">
+    <label class="small-btn vbtn">🎥 動画を つける<input type="file" accept="video/*" hidden></label>
+    <p class="hint vmsg" role="status"></p><ul class="vlist"></ul></div>`);
+  const msg = box.querySelector(".vmsg");
+  msg.textContent = vui.msg; msg.classList.toggle("bad", vui.err);
+  const vids = rec(date, T.id)?.videos || [];
+  for (const v of vids) {
+    const li = h(`<li><a target="_blank" rel="noopener"></a></li>`);
+    const a = li.querySelector("a"); a.href = v.url; a.textContent = "🎬 " + v.name;
+    box.querySelector(".vlist").appendChild(li);
+  }
+  if (vids.length) box.querySelector(".vlist").after(h(`<p class="hint">動画は おうちの人の Google ドライブに あります。</p>`));
+  const input = box.querySelector("input");
+  if (vui.busy || !cfg || !sync.online) {
+    input.disabled = true; box.querySelector(".vbtn").classList.add("off");
+    if (!vui.busy) { msg.textContent = "動画は Google に つながっている ときに つけられます。"; msg.classList.remove("bad"); }
+  }
+  input.addEventListener("change", () => { const f = input.files[0]; if (f) uploadVideo(f, date, T); });
+  return box;
+}
+function setVmsg(text, err) {
+  vui.msg = text; vui.err = !!err;
+  document.querySelectorAll(".vmsg").forEach(m => { m.textContent = text; m.classList.toggle("bad", !!err); });
+}
+async function uploadVideo(file, date, T) {
+  if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
+    setVmsg(`動画が 大きすぎます（${(file.size / 1048576).toFixed(0)}MB）。${VIDEO_MAX_MB}MB までです。写真アプリの「編集」で 短く 切ってから えらんでね（10〜20びょう くらいが めやす）。`, true);
+    return;
+  }
+  vui.busy = true; setVmsg("じゅんびちゅう…");
+  document.querySelectorAll(".videos input").forEach(i => i.disabled = true);
+  try {
+    const data = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result).split(",")[1] || "");
+      fr.onerror = () => rej(new Error("動画を 読みこめませんでした"));
+      fr.readAsDataURL(file);
+    });
+    const j = await new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", cfg.url);
+      x.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+      x.timeout = 300000;
+      x.upload.onprogress = e => { if (e.lengthComputable) setVmsg(`アップロード中… ${Math.round(e.loaded / e.total * 100)}%`); };
+      x.upload.onload = () => setVmsg("ドライブに ほぞん中…");
+      x.onload = () => { try { const r = JSON.parse(x.responseText); r.error ? rej(new Error(r.error)) : res(r); } catch { rej(new Error("へんじが よめませんでした")); } };
+      x.onerror = x.ontimeout = () => rej(new Error("送れませんでした。Wi-Fi を 確認してね"));
+      x.send(JSON.stringify({ k: cfg.key, fn: "video", date, type: T.id, name: file.name, mime: file.type, data }));
+    });
+    base = j.state; lsSet(CACHE, base); rebuild();
+    vui.busy = false; vui.msg = `動画を ほぞんしました（${j.video.name}）`; vui.err = false;
+  } catch (e) {
+    vui.busy = false; vui.msg = "動画を ほぞん できませんでした: " + e.message; vui.err = true;
+  }
+  if (screen === practice) practice();
+}
+
+// ---- おうちの人へ（練習の登録・バックアップ）----
+function parentPanel() {
+  const box = h(`<details class="parent"${pui.parentOpen ? " open" : ""}><summary>おうちの人へ（練習の ついか・ほぞん先）</summary><div class="inner">
+    <h3>練習を ついかする</h3>
+    <div class="form">
+      <input type="text" maxlength="20" placeholder="例: ティーバッティング" aria-label="練習の名前">
+      <button class="small-btn add">ついかする</button>
+    </div>
+    <h3>登録ずみの 練習</h3>
+    <ul class="typelist"></ul>
+    <h3>記録の ほぞん先</h3>
+    <p class="hint">記録は Google スプレッドシートに ほぞんされます。おうちの人の スマホの スプレッドシートアプリでも 見られます。Google が 変更の 履歴も のこしているので、バックアップの 作業は いりません。</p>
+    <div class="row sheetrow" style="justify-content:flex-start"></div>
+    <details><summary class="hint">ほぞん先の せってい</summary>
+      <div class="form" style="margin-top:8px"><input type="text" class="cfg-url" placeholder="GAS の URL（https://script.google.com/…/exec）" aria-label="GASのURL"><span></span>
+      <input type="text" class="cfg-key" placeholder="合言葉" aria-label="合言葉"><button class="small-btn cfg-save">ほぞん</button></div>
+    </details>
+  </div></details>`);
+  box.addEventListener("toggle", () => { pui.parentOpen = box.open; });
+  const [name] = box.querySelectorAll("input[type=text]");
+  box.querySelector(".add").addEventListener("click", () => {
+    const nm = name.value.trim();
+    if (!nm) { name.focus(); return; }
+    const id = "t" + Date.now().toString(36);
+    send({ op: "type_add", id, name: nm, unit: "回" });
+    pui.type = id; pui.msg = `「${nm}」を ついかしました`; practice();
+  });
+  const list = box.querySelector(".typelist");
+  for (const t of state.types) {
+    const li = h(`<li><span></span><button class="small-btn"></button></li>`);
+    li.querySelector("span").textContent = `${t.name}${t.hidden ? "（かくし中）" : ""}`;
+    const b = li.querySelector("button");
+    b.textContent = t.hidden ? "もどす" : "かくす";
+    b.addEventListener("click", () => { send({ op: "type_hide", id: t.id, hidden: !t.hidden }); practice(); });
+    list.appendChild(li);
+  }
+  list.after(h(`<p class="hint">かくしても 記録は 消えません（プルダウンに 出なくなるだけ）。</p>`));
+
+  const cu = box.querySelector(".cfg-url"), ck = box.querySelector(".cfg-key");
+  cu.value = cfg?.url || ""; ck.value = cfg?.key || "";
+  box.querySelector(".cfg-save").addEventListener("click", () => {
+    cfg = { url: cu.value.trim(), key: ck.value.trim() }; lsSet(CFG, cfg);
+    sync.online = null; pui.msg = "ほぞん先を せっていしました"; practice(); flush();
+  });
+  if (state.sheetUrl) {
+    const a = h(`<a class="small-btn" target="_blank" rel="noopener">スプレッドシートを ひらく</a>`);
+    a.href = state.sheetUrl;
+    box.querySelector(".sheetrow").appendChild(a);
+  }
+  return box;
+}
+
+
+home();
+flush();
+// オフラインでも アプリが 開けるように（GitHub Pages など https の ときだけ）
+if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude/.test(location.hostname)) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+
+</body>
+</html>
