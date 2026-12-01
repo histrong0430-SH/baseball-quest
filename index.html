@@ -164,6 +164,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--lamp);
 .p-dot.hl + .p-label { fill: #3a2a00; }
 .p-name { fill: var(--chalk); font: 700 12px var(--body); text-anchor: middle; paint-order: stroke; stroke: rgba(0,0,0,.55); stroke-width: 3px; pointer-events: none; }
 .runner { fill: var(--red); stroke: var(--chalk); stroke-width: 2.5; }
+.lead-line { stroke: #fff; stroke-width: 2.5; stroke-dasharray: 3 4; stroke-linecap: round; }
 .runner-t { fill: #fff; font: 900 11px var(--body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .ball-path { stroke: var(--lamp); stroke-width: 3.5; fill: none; stroke-dasharray: 7 6; }
 .ball { fill: #fff; stroke: var(--red); stroke-width: 1.5; }
@@ -274,12 +275,26 @@ const POS = {
   CF: { xy: [200, 82],  num: 8, name: "センター" },
   RF: { xy: [312, 116], num: 9, name: "ライト" },
 };
-const pointOf = k => BASES[k] || POS[k].xy;
-// ランナーの位置: 1,2,3 はベースの上、"1-2" のような書き方は るいと るいの まんなか
+const pointOf = (k, scene = {}) => BASES[k] || posXY(k, scene);
+// ランナーの位置: 1,2,3 はベースの上、"1L" は 一るいから リード（次の るいへ 少し 出た ところ）、
+// "1-2" のような書き方は るいと るいの まんなか
+const NEXT_BASE = { 1: 2, 2: 3, 3: "home" };
+const LEAD = 26;
 function runnerAt(r) {
   if (typeof r === "number") return BASES[r];
+  if (/L$/.test(r)) {
+    const a = BASES[r[0]], b = BASES[NEXT_BASE[r[0]]];
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    return [a[0] + dx / len * LEAD, a[1] + dy / len * LEAD];
+  }
   const [a, b] = r.split("-").map(s => BASES[s]);
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+}
+// 一るいランナーが リードしているときは、ファーストは ベースの そばで まもる（ランナーと かさならない 位置）
+const HOLD_1B = [292, 234];
+function posXY(k, scene) {
+  if (k === "1B" && (scene.runners || []).includes("1L")) return HOLD_1B;
+  return POS[k].xy;
 }
 
 // ---- 問題データ ----
@@ -404,7 +419,7 @@ const QUESTIONS = [
     scene: { show: "positions", runners: ["1-2"] },
     explain: "「とうるい（盗塁）」。足が はやい 人の 見せばだよ。" },
   { level: 2, type: "choice", q: "ランナーが いるとき、ピッチャーが なげる ふりを して やめたら？", choices: ["ボーク（ランナーが 1つ すすむ）", "ストライク", "なにも ない"], a: 0,
-    scene: { show: "positions", runners: [1], highlight: ["P"] },
+    scene: { show: "positions", runners: ["1L"], highlight: ["P"] },
     explain: "「ボーク」。ランナーを だます 反則なので、ランナーは 1つ 先の るいへ すすめるよ。" },
 
   // 用語
@@ -494,22 +509,22 @@ const QUESTIONS = [
     explain: "「先頭打者」。まず 一るいに 出るのが 大事な しごとだよ。" },
   // ランナー（初級）: 盗塁・けん制・フライ
   { level: 1, topic: "run", type: "choice", q: "とうるい（盗塁）で スタートするのは いつ？", choices: ["ピッチャーが バッターに なげはじめたら", "キャッチャーが ボールを とってから", "いつでも いい"], a: 0,
-    scene: { show: "positions", runners: [1], highlight: ["P"] },
+    scene: { show: "positions", runners: ["1L"], highlight: ["P"] },
     explain: "ピッチャーが バッターへ なげはじめたら スタート。早すぎると けんせいで アウトに なっちゃうよ。" },
   { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー一るい。とうるいを する ランナーは どこを めざす？", a: "2",
-    scene: { show: "positions", runners: [1] },
+    scene: { show: "positions", runners: ["1L"] },
     explain: "一るいランナーの とうるいは 二るいへ。キャッチャーが 二るいに なげて アウトを ねらってくるよ。" },
   { level: 1, topic: "run", type: "choice", q: "ランナーが いる るいへ ピッチャーが ボールを なげて、アウトを ねらうことを なんという？", choices: ["けんせい（牽制）", "ボーク", "とうるい"], a: 0,
-    scene: { show: "positions", runners: [1], ball: ["P", "1B"], line: true },
+    scene: { show: "positions", runners: ["1L"], ball: ["P", "1B"], line: true },
     explain: "「けんせい」。ランナーが るいから はなれすぎて いると、タッチされて アウトに なるよ。" },
   { level: 1, topic: "run", type: "tap", target: "base", q: "ランナー一るい。ピッチャーが けんせい！ ランナーは どこへ？", a: "1",
-    scene: { show: "positions", runners: [1], ball: ["P", "1B"], line: true },
+    scene: { show: "positions", runners: ["1L"], ball: ["P", "1B"], line: true },
     explain: "すぐに 一るいへ もどる！ 手か 足で ベースに タッチすれば セーフだよ。" },
   { level: 1, topic: "run", type: "choice", q: "ランナーが 次の るいへ 行きやすいように、るいから 少し はなれて 待つことを なんという？", choices: ["リード", "ハーフウェイ", "タッチアップ"], a: 0,
-    scene: { show: "positions", runners: [1] },
+    scene: { show: "positions", runners: ["1L"] },
     explain: "「リード」。はなれすぎると けんせいで アウト、ちかすぎると 次の るいが 遠い。ちょうど いい きょりを 見つけよう。" },
   { level: 1, topic: "run", type: "choice", q: "リードしている とき、ランナーは どこを 見る？", choices: ["ピッチャー", "外野", "ベンチ"], a: 0,
-    scene: { show: "positions", runners: [1], highlight: ["P"] },
+    scene: { show: "positions", runners: ["1L"], highlight: ["P"] },
     explain: "ピッチャーから 目を はなさない。けんせいが きたら すぐ もどれるし、なげはじめたら スタートできるよ。" },
 
   // フライとランナー
@@ -713,8 +728,8 @@ function drawField(scene, tap) {
 
   // ボールのうごき
   if (scene.ball) {
-    const [x1, y1] = pointOf(scene.ball[0]);
-    const [x2, y2] = pointOf(scene.ball[1]);
+    const [x1, y1] = pointOf(scene.ball[0], scene);
+    const [x2, y2] = pointOf(scene.ball[1], scene);
     // フライは高い山なり、ライナーはまっすぐ
     const lift = scene.line ? 0 : scene.fly || /F$/.test(scene.ball[1]) ? 70 : 10;
     // 打球の向きに対して横にふくらませる（まっすぐセンターへのフライも山なりに見える）
@@ -727,7 +742,8 @@ function drawField(scene, tap) {
   const show = tap?.target === "position" ? "positions" : scene.show;
   if (show === "positions") {
     for (const k in POS) {
-      const { xy: [x, y], num, name } = POS[k];
+      const { num, name } = POS[k];
+    const [x, y] = posXY(k, scene);
       const hl = scene.highlight?.includes(k);
       const c = el("circle", { cx: x, cy: y, r: 14, class: "p-dot" + (hl ? " hl" : ""), "data-pos": k }, svg);
       el("text", { x, y, class: "p-label" }, svg).textContent = scene.numbers ? num : "";
@@ -748,14 +764,18 @@ function drawField(scene, tap) {
   // ランナー
   for (const r of scene.runners || []) {
     const [x, y] = runnerAt(r);
-    const off = typeof r === "number" ? 12 : 0;
-    el("circle", { cx: x + off, cy: y - off, r: 10, class: "runner" }, svg);
-    el("text", { x: x + off, y: y - off, class: "runner-t" }, svg).textContent = "走";
+    // リードは ベースからの 点線で「はなれている」ことを 見せる
+    if (typeof r === "string" && /L$/.test(r)) {
+      const [bx, by] = BASES[r[0]];
+      el("line", { x1: bx, y1: by, x2: x, y2: y, class: "lead-line" }, svg);
+    }
+    el("circle", { cx: x, cy: y, r: 10, class: "runner" }, svg);
+    el("text", { x, y, class: "runner-t" }, svg).textContent = "走";
   }
 
   // フライを とった / おちた
   if (scene.ball && scene.caught !== undefined) {
-    const [x, y] = pointOf(scene.ball[1]);
+    const [x, y] = pointOf(scene.ball[1], scene);
     const [bx, by] = scene.caught ? [x + 13, y - 11] : [x + 22, y + 18];
     el("circle", { cx: bx, cy: by, r: 6, class: "ball" }, svg);
     const t = el("text", { x, y: y - 26, class: "p-name callout" }, svg);
