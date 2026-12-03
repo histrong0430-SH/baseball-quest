@@ -194,6 +194,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--lamp);
 .daysw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .daysw button { border: 2px solid var(--line); background: none; border-radius: 12px; padding: 8px; font-weight: 700; font-size: 16px; }
 .daysw button.on { border-color: var(--grass-deep); background: color-mix(in srgb, var(--grass) 18%, var(--panel)); }
+.daysw label { display: flex; align-items: center; gap: 6px; border: 2px solid var(--line); background: none; border-radius: 12px; padding: 8px; font-weight: 700; font-size: 16px; }
+.daysw label.on { border-color: var(--grass-deep); background: color-mix(in srgb, var(--grass) 18%, var(--panel)); }
+.daysw input[type=date] { font: inherit; font-size: 15px; border: none; background: none; color: var(--ink); min-width: 0; width: 100%; }
 .big-num { font-family: var(--display); font-size: clamp(64px, 18vw, 96px); line-height: 1; font-variant-numeric: tabular-nums; text-align: center; }
 .big-num small { font-family: var(--body); font-weight: 900; font-size: 30px; color: var(--muted); margin-left: 6px; }
 .big-cap { text-align: center; color: var(--muted); font-weight: 700; margin: 0; }
@@ -231,7 +234,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--lamp);
 .parent .inner { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .parent h3 { margin: 0; font-size: 16px; }
 .form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-.form input[type=text], .form select { font: inherit; font-size: 17px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); min-width: 0; }
+.form input[type=text], .form input[type=date], .form input[type=number], .form select { font: inherit; font-size: 17px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); min-width: 0; }
 .typelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .typelist li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel); border-radius: 10px; padding: 6px 10px; }
 .small-btn { border: 2px solid var(--line); background: none; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 15px; }
@@ -616,9 +619,8 @@ function applyOp(st, op) {
     const t = st.types.find(t => t.id === op.id); if (t) t.hidden = !!op.hidden;
   } else if (op.op === "quiz") {
     if (!op.review && op.score === op.total) st.quiz.clears[op.level] = (st.quiz.clears[op.level] || 0) + 1;
-  } else if (op.op === "reset_progress") {
+  } else if (op.op === "quiz_clear") {
     st.quiz = { clears: {} };
-    st.days = {};
   }
 }
 function rebuild() {
@@ -1017,7 +1019,7 @@ function finish() {
 // 累計バッジの目標（単位ごと）
 const MILESTONES = { "回": [100, 500, 1000, 3000, 5000, 10000], "本": [10, 50, 100, 300, 500, 1000] };
 const STEPS = { "回": [1, 5, 10], "本": [1, 2, 5] };
-const pui = { type: null, day: 0, msg: "" }; // day: 0=きょう, 1=きのう
+const pui = { type: null, day: 0, msg: "", customDate: null, editDate: "", editType: null }; // day: 0=きょう（customDate があれば そちらを優先）
 
 // ---- 日付 ----
 const pad2 = n => String(n).padStart(2, "0");
@@ -1025,6 +1027,7 @@ const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate(
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const WD = ["日", "月", "火", "水", "木", "金", "土"];
 function weekStart(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 6) % 7)); } // 月曜はじまり
+function selectedDate() { return pui.customDate || ymd(addDays(new Date(), -pui.day)); }
 
 function rec(date, id) { return state.days[date]?.[id]; }
 function countOn(date, id) { return rec(date, id)?.n || 0; }
@@ -1035,7 +1038,7 @@ function setNote(date, id, text) { send({ op: "note", date, type: id, note: text
 function sumBetween(id, from, to) { let s = 0; for (let d = new Date(from); d <= to; d = addDays(d, 1)) s += countOn(ymd(d), id); return s; }
 
 function change(id, delta) {
-  const date = ymd(addDays(new Date(), -pui.day));
+  const date = selectedDate();
   const before = totalOf(id);
   send({ op: "add", date, type: id, delta });
   const t = state.types.find(x => x.id === id);
@@ -1061,29 +1064,33 @@ function practice() {
   if (!types.some(t => t.id === pui.type)) pui.type = types[0]?.id;
   const T = types.find(t => t.id === pui.type);
   const now = new Date();
-  const date = ymd(addDays(now, -pui.day));
+  const date = selectedDate();
 
   app.replaceChildren(header("やった ぶんだけ ふえていくよ", "れんしゅう きろく"), tabs("practice"));
 
   // 1) 練習をえらぶ + 回数を入れる
   const card = h(`<section class="card">
     <label class="pick">なにを れんしゅうした？<select></select></label>
-    <div class="daysw"><button>きょう</button><button>きのう</button></div>
+    <div class="daysw"><button>きょう</button><label>ひづけ<input type="date" aria-label="日付を指定"></label></div>
     <div><div class="big-num"></div><p class="big-cap"></p></div>
     <div class="pad"></div>
   </section>`);
   const sel = card.querySelector("select");
   for (const t of types) { const o = document.createElement("option"); o.value = t.id; o.textContent = t.name; o.selected = t.id === pui.type; sel.appendChild(o); }
   sel.addEventListener("change", () => { pui.type = sel.value; pui.msg = ""; if (!vui.busy) vui.msg = ""; practice(); });
-  card.querySelectorAll(".daysw button").forEach((b, i) => {
-    b.classList.toggle("on", i === pui.day);
-    b.addEventListener("click", () => { pui.day = i; pui.msg = ""; practice(); });
-  });
+  const todayBtn = card.querySelector(".daysw button");
+  todayBtn.classList.toggle("on", !pui.customDate);
+  todayBtn.addEventListener("click", () => { pui.day = 0; pui.customDate = null; pui.msg = ""; practice(); });
+  const dateInput = card.querySelector(".daysw input[type=date]");
+  dateInput.value = pui.customDate || "";
+  dateInput.parentElement.classList.toggle("on", !!pui.customDate);
+  dateInput.addEventListener("change", () => { if (dateInput.value) { pui.customDate = dateInput.value; pui.msg = ""; practice(); } });
   if (!T) { app.appendChild(card); card.querySelector(".pad").replaceWith(h(`<p class="hint">練習が ありません。下の「おうちの人へ」から ついかしてね。</p>`)); }
   else {
     const n = countOn(date, T.id);
     card.querySelector(".big-num").innerHTML = `${n.toLocaleString()}<small>${T.unit}</small>`;
-    card.querySelector(".big-cap").textContent = `${pui.day ? "きのう" : "きょう"}の ${T.name}（${Number(date.slice(5, 7))}/${Number(date.slice(8))}）`;
+    const dayLabel = date === ymd(now) ? "きょう" : date === ymd(addDays(now, -1)) ? "きのう" : `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+    card.querySelector(".big-cap").textContent = `${dayLabel}の ${T.name}（${Number(date.slice(5, 7))}/${Number(date.slice(8))}）`;
     const padEl = card.querySelector(".pad");
     const steps = STEPS[T.unit] || [1, 5, 10];
     for (const s of steps) { const b = h(`<button aria-label="${s}${T.unit} ふやす">+${s}</button>`); b.addEventListener("click", () => change(T.id, s)); padEl.appendChild(b); }
@@ -1227,6 +1234,17 @@ function parentPanel() {
     </div>
     <h3>登録ずみの 練習</h3>
     <ul class="typelist"></ul>
+    <h3>練習の記録を 直す</h3>
+    <div class="form" style="grid-template-columns:1fr 1fr">
+      <input type="date" class="edit-date" aria-label="日付">
+      <select class="edit-type" aria-label="練習"></select>
+    </div>
+    <div class="form">
+      <input type="number" class="edit-count" min="0" inputmode="numeric" aria-label="回数">
+      <button class="small-btn edit-save">保存する</button>
+    </div>
+    <label class="pick" style="font-size:15px">備考<textarea rows="2" maxlength="200" class="edit-note"></textarea></label>
+    <div class="row" style="justify-content:flex-start"><button class="small-btn danger edit-del">この日の記録を消す</button></div>
     <h3>記録の ほぞん先</h3>
     <p class="hint">記録は Google スプレッドシートに ほぞんされます。おうちの人の スマホの スプレッドシートアプリでも 見られます。Google が 変更の 履歴も のこしているので、バックアップの 作業は いりません。</p>
     <div class="row sheetrow" style="justify-content:flex-start"></div>
@@ -1234,9 +1252,9 @@ function parentPanel() {
       <div class="form" style="margin-top:8px"><input type="text" class="cfg-url" placeholder="GAS の URL（https://script.google.com/…/exec）" aria-label="GASのURL"><span></span>
       <input type="text" class="cfg-key" placeholder="合言葉" aria-label="合言葉"><button class="small-btn cfg-save">ほぞん</button></div>
     </details>
-    <h3>データを リセットする</h3>
-    <p class="hint">クイズのメダルと、練習の記録（回数・本数・備考）をすべて消します。練習の種類や保存先の設定は消えません。</p>
-    <div class="row" style="justify-content:flex-start"><button class="small-btn danger reset-progress">すべてリセットする</button></div>
+    <h3>クイズのバッジを 消す</h3>
+    <p class="hint">クイズの メダル（銅・銀・金）を すべて 消します。練習の 記録は 消えません。</p>
+    <div class="row" style="justify-content:flex-start"><button class="small-btn danger quiz-clear">クイズのバッジを すべて消す</button></div>
   </div></details>`);
   box.addEventListener("toggle", () => { pui.parentOpen = box.open; });
   const [name] = box.querySelectorAll("input[type=text]");
@@ -1258,16 +1276,46 @@ function parentPanel() {
   }
   list.after(h(`<p class="hint">かくしても 記録は 消えません（プルダウンに 出なくなるだけ）。</p>`));
 
+  // 練習の記録を 直す（日付・種類・回数・備考）
+  const ed = box.querySelector(".edit-date"), et = box.querySelector(".edit-type"),
+    ec = box.querySelector(".edit-count"), en = box.querySelector(".edit-note");
+  if (!pui.editDate) pui.editDate = ymd(new Date());
+  ed.value = pui.editDate;
+  for (const t of state.types) { const o = document.createElement("option"); o.value = t.id; o.textContent = t.name + (t.hidden ? "（かくし中）" : ""); et.appendChild(o); }
+  if (!state.types.some(t => t.id === pui.editType)) pui.editType = state.types[0]?.id;
+  et.value = pui.editType || "";
+  const refreshEdit = () => { const r = rec(pui.editDate, pui.editType); ec.value = r?.n || 0; en.value = r?.note || ""; };
+  refreshEdit();
+  ed.addEventListener("change", () => { pui.editDate = ed.value || ymd(new Date()); refreshEdit(); });
+  et.addEventListener("change", () => { pui.editType = et.value; refreshEdit(); });
+  box.querySelector(".edit-save").addEventListener("click", () => {
+    if (!pui.editType) return;
+    const v = Math.max(0, Math.floor(Number(ec.value) || 0));
+    const cur = countOn(pui.editDate, pui.editType);
+    if (v !== cur) send({ op: "add", date: pui.editDate, type: pui.editType, delta: v - cur });
+    const note = en.value.trim();
+    if (note !== (rec(pui.editDate, pui.editType)?.note || "")) setNote(pui.editDate, pui.editType, note);
+    pui.msg = "記録を 直しました"; practice();
+  });
+  box.querySelector(".edit-del").addEventListener("click", () => {
+    if (!pui.editType) return;
+    if (!confirm("この日の記録を消します。よろしいですか？")) return;
+    const cur = countOn(pui.editDate, pui.editType);
+    if (cur > 0) send({ op: "add", date: pui.editDate, type: pui.editType, delta: -cur });
+    if (rec(pui.editDate, pui.editType)?.note) setNote(pui.editDate, pui.editType, "");
+    pui.msg = "記録を 消しました"; practice();
+  });
+
   const cu = box.querySelector(".cfg-url"), ck = box.querySelector(".cfg-key");
   cu.value = cfg?.url || ""; ck.value = cfg?.key || "";
   box.querySelector(".cfg-save").addEventListener("click", () => {
     cfg = { url: cu.value.trim(), key: ck.value.trim() }; lsSet(CFG, cfg);
     sync.online = null; pui.msg = "ほぞん先を せっていしました"; practice(); flush();
   });
-  box.querySelector(".reset-progress").addEventListener("click", () => {
-    if (!confirm("クイズのメダルと、練習の記録をすべて消します。よろしいですか？")) return;
-    send({ op: "reset_progress", at: new Date().toISOString() });
-    pui.msg = "クイズのバッジと練習の記録を 消しました"; practice();
+  box.querySelector(".quiz-clear").addEventListener("click", () => {
+    if (!confirm("クイズのメダルを すべて消します。よろしいですか？")) return;
+    send({ op: "quiz_clear", at: new Date().toISOString() });
+    pui.msg = "クイズのバッジを 消しました"; practice();
   });
   if (state.sheetUrl) {
     const a = h(`<a class="small-btn" target="_blank" rel="noopener">スプレッドシートを ひらく</a>`);
